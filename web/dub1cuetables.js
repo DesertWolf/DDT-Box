@@ -7,8 +7,8 @@
 //   grid's names), perffx (PERFORM's four), moves [[card, what]] (EN_PF_* bits), parts, recipes [{ name, song [intro,
 //   main, outro] (phrases) }], smodes, song [P_SMODE, P_SINTRO, P_SMAIN, P_SOUTRO, P_TEMPO]
 export const T = {
-  format: 37,
-  npar: 170,
+  format: 38,
+  npar: 173,
   maxcue: 64,
   nmove: 9,
   nfx: 16,
@@ -188,6 +188,9 @@ export const T = {
     {"i":167,"name":"Noise LFO","lo":-50,"hi":50,"def":0,"cue":1,"at":[["Noise LFO","Drift","More or less than Drift; left: still"]],"text":["Still","-49","-48","-47","-46","-45","-44","-43","-42","-41","-40","-39","-38","-37","-36","-35","-34","-33","-32","-31","-30","-29","-28","-27","-26","-25","-24","-23","-22","-21","-20","-19","-18","-17","-16","-15","-14","-13","-12","-11","-10","-9","-8","-7","-6","-5","-4","-3","-2","-1","0","1","2","3","4","5","6","7","8","9","10","11","12","13","14","15","16","17","18","19","20","21","22","23","24","25","26","27","28","29","30","31","32","33","34","35","36","37","38","39","40","41","42","43","44","45","46","47","48","49","50"]},
     {"i":168,"name":"Throws at","lo":1,"hi":100,"def":40,"cue":1,"at":[],"text":null},
     {"i":169,"name":"Sweep pace","lo":0,"hi":1,"def":1,"cue":1,"at":[],"text":null},
+    {"i":170,"name":"Stab steps","lo":-32768,"hi":32767,"def":0,"cue":1,"at":[],"text":null},
+    {"i":171,"name":"Stab acc","lo":-32768,"hi":32767,"def":0,"cue":1,"at":[],"text":null},
+    {"i":172,"name":"Stab chance","lo":0,"hi":100,"def":100,"cue":1,"at":[],"text":null},
   ],
   sirens: [
     {"name":"Wail","card":"WAIL","tap":"one bar","held":"held: slow wails","knobs":[{"name":"Pitch","lo":-12,"hi":12,"def":0,"text":["-12","-12","-10","-9","-9","-7","-7","-5","-5","-3","-2","-2","0","0","+2","+3","+3","+5","+5","+7","+7","+9","+10","+10","+12"]},{"name":"Rate","lo":0,"hi":13,"def":11,"text":["1/16","1/8","1/8.","1/4","1/4.","1/2","1/2.","1 bar","1.5 bars","2 bars","3 bars","4 bars","6 bars","8 bars"]},{"name":"Depth","lo":1,"hi":24,"def":12,"text":["2 st","2 st","3 st","3 st","5 st","5 st","7 st","7 st","9 st","10 st","10 st","12 st","12 st","14 st","15 st","15 st","17 st","17 st","19 st","19 st","21 st","22 st","22 st","24 st"]},{"name":"Echo","lo":0,"hi":100,"def":50,"text":null}]},
