@@ -108,3 +108,15 @@ Context: DDT Box is a DUB-1 fork. It should replace the generative/self-playing 
 - Set saving uses `FS_SET` indexes 0-7: `PLAT_FS_SETS` is 8 in `firmware/src/app/plat.h:54`; `project.c` writes stored sets through `plat_fs_begin(FS_SET, ix, total, 1)` around `firmware/src/app/project.c:1837-1839`.
 - USB/set transfer uses the frame store and can hold a frame while the user confirms: `setwire.c` finds `FS_SET`/`FS_WORK` frames around `firmware/src/app/setwire.c:223-596`.
 - For DDT Box, the main flash-saving takeaway is that saved state already lives in the WORK frame-store container. Future step-sequencer data should extend the saved project/container model rather than replace the flash layer.
+
+## Build status
+
+- Ran `./build.sh` once on 2026-12-01; the build succeeded and produced:
+  - `build/amb.bin`: 321044 bytes.
+  - `build/loader/ota.bin`: 6819 bytes.
+  - `build/amb.fwsc`: 609975 bytes.
+- Ran one host scenario once with `build/host/amb_host tests/scenarios/pattern.amb build/scenarios/pattern-continuation`.
+- The `pattern.amb` scenario passed its checks, including pattern page controls, step toggles, accents, lane selection, chance, Auto/Pattern switching, and store writes.
+- Host scenario timing: 12788 ms simulated, 232 blits, render 0.6% of real host time.
+- No code or feature changes were made for this status check.
+- Known upstream flaky test remains noted: `tests/host/dub1_sets_test.mjs`; it was not investigated or fixed.
