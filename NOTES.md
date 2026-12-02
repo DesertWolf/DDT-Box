@@ -91,3 +91,20 @@ Context: DDT Box is a DUB-1 fork. It should replace the generative/self-playing 
 - Pattern page: the Drums button can open Pattern (`V_PAT`). Its four knobs are `K_LANE`, `P_DACCENT`, `K_LCH`, `P_DMODE` in `VIEW_KNOB` around `firmware/src/app/ui.c:217`. The pattern UI comment around `firmware/src/app/ui.c:1534-1536` says KNOB 1 chooses lane, white keys toggle steps, a black key held with a white key accents that step, KNOB 2 sets accent strength, KNOB 3 sets lane chance, KNOB 4 selects Auto or Pattern.
 - Pattern data writes: pattern editing writes `P_DPAT0 + lane`, `P_DACC0 + lane`, and `P_DCH0 + lane` in UI code around `firmware/src/app/ui.c:973`, `firmware/src/app/ui.c:1561-1565`, and `firmware/src/app/ui.c:1555-1556`.
 - Performance controls: `PERF_KEY`, `PERF_NAME`, `PERF_MBIT`, `PERF_FX`, and `PERF_BTHR` around `firmware/src/app/ui.c:1156-1176` describe key assignments: white keys 1-6 mute parts, some black keys trigger throws/solos, and four siren keys use black keys A#4, C#5, D#5, F#5.
+
+## Flash saving
+
+- Low-level flash support already supports both expected 1 MiB parts: `FL_JEDEC_OK(id)` accepts `0x856014u` and `0xB36014u` in `firmware/hal/fm1_flash.h:148`; the UC25HQ80 comment is around `firmware/hal/fm1_flash.h:145`.
+- Boot checks the flash part and sets `flash_ok` in `firmware/src/main.c:51` and `firmware/src/app/main_fm1.c:268`. If `flash_ok` is false, platform save/load helpers fall back to no-flash/RAM behavior in `firmware/src/app/plat_fm1.c:87-117`.
+- Platform storage API: `firmware/src/app/plat.h` defines legacy object IDs `OBJ_PROJ`, `OBJ_PANEL`, `OBJ_NOBJ` around line 44, and frame-store kinds `FS_WORK`, `FS_SET`, `FS_SONG`, `FS_SOUNDS`, `FS_INBOX` around line 52.
+- Legacy A/B object storage lives in `firmware/src/storage.c` lines 4-172: each object uses an A/B sector pair, `ST_SECTOR` is 4096, payload begins at offset 256, and the 32-byte `st_hdr_t` header is written last as the commit record.
+- Legacy object addresses: `OBJ_PROJ` is at `0xFC000` and `OBJ_PANEL` at `0xDC000` around `firmware/src/storage.c:73-75` and `firmware/src/app/plat.h:44-45`.
+- 1.5.0 working saves use the frame store, not `OBJ_PROJ` directly: 17 frames of 16 KB live at `0x97000` through `0xDAFFF` in `firmware/src/storage.c:175-191`.
+- Frame constants: `FS_BASE` is `0x97000u`, `FS_N` is 17, `FS_SIZE` is `0x4000u`, `FS_MAX` is 16128 bytes, and `FS_PREP` is 2 pre-erased frames around `firmware/src/storage.c:187-193`.
+- Frame saving is versioned: each frame has a header with magic `D1FR`, kind, index, sequence, length, payload CRC, and header CRC; the valid version with the highest sequence wins. See `FS_MAGIC` and comments at `firmware/src/storage.c:175-188`, and `fs_seal()` at `firmware/src/storage.c:441-463`.
+- `plat_fs_prepare()` pre-erases two frames while stopped so a later save during playback only programs pages: `firmware/src/storage.c:496-519` and `firmware/src/app/plat_fm1.c:111-116`.
+- `project_save()` is declared in `firmware/src/app/app.h:207` and implemented around `firmware/src/app/project.c:1710`; it writes the current WORK project through `plat_fs_begin(FS_WORK, 0, total, may_erase)` and `plat_fs_commit()` around `firmware/src/app/project.c:1545-1556`.
+- `project_load()` scans the frame store, prefers `FS_WORK` versions, and can migrate a 1.4 `OBJ_PROJ` save into WORK around `firmware/src/app/project.c:1662-1692`.
+- Set saving uses `FS_SET` indexes 0-7: `PLAT_FS_SETS` is 8 in `firmware/src/app/plat.h:54`; `project.c` writes stored sets through `plat_fs_begin(FS_SET, ix, total, 1)` around `firmware/src/app/project.c:1837-1839`.
+- USB/set transfer uses the frame store and can hold a frame while the user confirms: `setwire.c` finds `FS_SET`/`FS_WORK` frames around `firmware/src/app/setwire.c:223-596`.
+- For DDT Box, the main flash-saving takeaway is that saved state already lives in the WORK frame-store container. Future step-sequencer data should extend the saved project/container model rather than replace the flash layer.
