@@ -128,7 +128,9 @@ const en_param_t *en_param_info(int i) { return (i >= 0 && i < P_NPARAMS) ? &PAR
  *                  (step 5: Form's Vary, the trims, Motion, Drift and the LFOs' Drifts from each piece's record,
  *                  measured as the suite measures it: build/design/REPORT-models.txt; step 5b, format 35: Vary on its
  *                  new scale, the classics' median at 50, build/design/REPORT-models2.txt);
- *                  then the filter's slow sweep's pace (format 35: 1, a new place every 6-20 bars)
+  *                  then the filter's slow sweep's pace (format 35: 1, a new place every 6-20 bars);
+ *                  then the stabs' own pattern lane, lane 5 (format 38: steps 0, accents 0 - the first edit takes
+ *                  Auto's bar over - and its chance 100: as the drum lanes', every stab played)
  * (Dri: Drift, 2 4 8 16 32 64 bars or Hold; ET: Echo time, 1/8 1/8. 1/4 1/4. 1/2 1 bar; Grv: the knob's, Drone,
  *  Offbeat, Dotted, Sync, Roller (GROOVE_NAME); CV, PV, BV, Kit: the voices, EN_CV_NAME ...) */
 static const struct {
@@ -156,7 +158,8 @@ static const struct {
                     50, 0, 0, 0,
                     0,
                     0, 4, 20, 4, 1, 45, 100,
-                    50, -2, 5, 45, 0}},   /* (the user's, 2026-10-28: Basic's sweep the faster pace, 6-20 too static) */
+                    50, -2, 5, 45, 0,
+                    0, 0, 100}},   /* (the user's, 2026-10-28: Basic's sweep the faster pace, 6-20 too static) */
     {"Chamber",    {55, 20, 62, 72, 20, 31, 6, 41, 70, 4, 45, 72, 50, 55, 30, 12, 0, 1, 128, 9, 5, 0,
                     2, 0, 0, 10, 0, 40, 1, 12, 45, 70, 45, 2, 0, 1,
                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -178,7 +181,8 @@ static const struct {
                     50, 0, 0, 0,
                     0,
                     0, 4, 20, 4, 0, 55, 63,
-                    30, -25, 50, 25, 1}},
+                    30, -25, 50, 25, 1,
+                    0, 0, 100}},
     {"Steppers",   {52, 35, 80, 82, 35, 58, 6, 41, 50, 1, 30, 50, 55, 25, 50, 8, 0, 1, 126, 2, 1, 0,
                     0, 0, 2, 35, 45, 60, 2, 5, 60, 50, 20, 1, 1, 2,
                     0, 0, 0, -30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -200,7 +204,8 @@ static const struct {
                     50, 0, 0, 0,
                     0,
                     0, 4, 20, 4, 1, 20, 88,
-                    35, 11, 21, 35, 1}},
+                    35, 11, 21, 35, 1,
+                    0, 0, 100}},
     {"Fog",        {50, 34, 58, 62, 40, 82, 5, 41, 75, 2, 55, 72, 46, 80, 25, 42, 0, 1, 120, 7, 5, 0,
                     3, -1, 0, 15, 0, 30, 1, 30, 35, 80, 60, 0, 0, 3,
                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -222,7 +227,8 @@ static const struct {
                     50, 0, 0, 0,
                     0,
                     0, 4, 20, 4, 0, 90, 100,
-                    100, -12, -15, 24, 1}},
+                    100, -12, -15, 24, 1,
+                    0, 0, 100}},
     {"Concrete",   {58, 45, 70, 85, 25, 86, 5, 58, 50, 1, 25, 62, 60, 20, 60, 16, 0, 1, 136, 0, 7, 0,
                     6, 0, 4, 30, 10, 75, 3, 5, 50, 45, 15, 2, 3, 2,
                     0, 0, 0, -15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -244,7 +250,8 @@ static const struct {
                     50, 0, 0, 0,
                     0,
                     0, 4, 20, 4, 1, 90, 100,
-                    90, 50, -6, 50, 1}},
+                    90, 50, -6, 50, 1,
+                    0, 0, 100}},
     {"Night Drive", {48, 45, 68, 78, 45, 82, 4, 33, 60, 3, 35, 65, 50, 40, 45, 28, 0, 1, 120, 10, 1, 0,
                     1, 0, 1, 25, 13, 55, 2, 15, 50, 60, 35, 4, 0, 0,
                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -266,7 +273,8 @@ static const struct {
                     50, 0, 0, 0,
                     0,
                     0, 4, 20, 4, 0, 45, 100,
-                    85, 25, 30, 40, 1}},
+                    85, 25, 30, 40, 1,
+                    0, 0, 100}},
     {"Pressure",   {55, 20, 75, 92, 20, 76, 6, 39, 55, 1, 20, 55, 48, 30, 35, 8, 0, 1, 126, 4, 2, 0,
                     5, 0, 1, 10, 5, 65, 2, 30, 70, 40, 40, 3, 4, 1,
                     0, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -288,7 +296,8 @@ static const struct {
                     50, 0, 0, 0,
                     0,
                     0, 4, 20, 4, 1, 40, 75,
-                    50, 3, -3, 15, 1}},
+                    50, 3, -3, 15, 1,
+                    0, 0, 100}},
     {"Haze",       {45, 42, 58, 55, 50, 40, 5, 33, 80, 3, 60, 70, 45, 80, 25, 4, 0, 1, 116, 3, 0, 1,
                     3, 0, 0, 20, 10, 35, 1, 20, 30, 85, 70, 2, 0, 4,
                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -310,7 +319,8 @@ static const struct {
                     50, 0, 0, 0,
                     0,
                     0, 4, 20, 4, 0, 60, 50,
-                    55, -25, -13, 8, 1}},
+                    55, -25, -13, 8, 1,
+                    0, 0, 100}},
 };
 
 const char *en_piece_name(int i) { return PIECES[(unsigned)i < EN_NPIECES ? i : 0].name; }

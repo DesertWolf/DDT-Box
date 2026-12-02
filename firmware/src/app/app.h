@@ -16,7 +16,13 @@
 #define PROJ_WAVE_MARK 0xB1u           /* (format 30, the LFO pages' layout B) proj.rsv[0] in a save whose LFOs
                                          * have a Wave (P_CLWAVE, P_NLWAVE: 0..100); a format 30 save without it is
                                          * the step 2 test builds' (zzo, zzp), those slots their Shape (0..4) */
-#define PROJ_FORMAT 37u                  /* 37 (1.5.0, STORAGE-1.5.0.md): the project in the frame store, the WORK object
+#define PROJ_FORMAT 38u                  /* 38 (the STAB lane): lane 5's three last in the enum (amb.h: P_DPAT5, its
+                                         * sixteen steps, P_DACC5 its accents, P_DCH5 its chance): 173 parameters, every
+                                         * parameter before in the place it had. A 37's or older save has no stab lane:
+                                         * its steps and accents empty (0) and its chance as the drum lanes' (100: every
+                                         * stab played, none dropped), all three from the piece's recipe (project.c's
+                                         * newpar); 37's and 36's had 170 (NPAR37)
+                                         * 37 (1.5.0, STORAGE-1.5.0.md): the project in the frame store, the WORK object
                                          * (storage.c's frames, container.c's chunks), no longer OBJ_PROJ: a new global
                                          * a new chunk, no 44 bytes to squeeze into; each piece's name and the set's
                                          * (up to 12 characters and NAME_PX wide, names.h; empty: the recipe's); each
@@ -174,6 +180,9 @@ typedef struct {
 /* (1.5.0) 1.4's last layout (formats 35 and 36), as OBJ_PROJ holds it: frozen here (project.c reads it once, to migrate),
  * project_t free to grow */
 #define NPAR36 (P_SWEEP + 1)
+#define NPAR37 NPAR36                            /* (format 37, 1.5.0's WORK: the values as 36's, 170 parameters;
+                                                  * 38 added lane 5's three: P_NPARAMS) */
+_Static_assert(NPAR36 == 170 && NPAR37 == 170, "formats 36 and 37 had 170 parameters");
 typedef struct {
     int16_t par[NPAR36];
     uint16_t pool;
