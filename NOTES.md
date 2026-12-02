@@ -75,3 +75,19 @@ Context: DDT Box is a DUB-1 fork. It should replace the generative/self-playing 
 - Bass render: `render_bass()` at `amb.c:5155` renders the sub bass bus; `render_chunk()` calls it at `amb.c:6297`.
 - Noise/crackle: `crackle_vol` at `amb.c:1308` is set by `P_CRACKLE` around `amb.c:4081`. `noise_step()` at `amb.c:5687` handles grid clicks/character hits; `render_crackle()` at `amb.c:5739` renders the vinyl bed. `render_chunk()` calls it at `amb.c:6323`.
 - Kick rumble: `P_RUMBLE` around `amb.c:4170`, `rumble_block()` at `amb.c:4864`, and the call in `render_chunk()` at `amb.c:6336` provide the low rumble bus built from the kick.
+
+## FM-1 app, controls, and pages
+
+- Hardware input counts: `FM1_NKEY` is 41 in `firmware/hal/fm1_input.h:45` (ids 0-13 buttons, 14-40 note keys); `FM1_NENC` is 7 in `firmware/hal/fm1_input.h:46`.
+- Panel abstraction: `NB` is 14 buttons in `firmware/src/app/plat.h:21-22`: `B_FX`, `B_SEL`, `B_ENV`, `B_LFO`, `B_EDIT`, `B_GLO`, `B_HOME`, `B_SAVE`, `B_ARP`, `B_SEQ`, `B_PLAY`, `B_REC`, `B_OCTDN`, `B_OCTUP`.
+- Panel encoders: `NE` is 7 in `firmware/src/app/plat.h:23`: `EN_SELECT`, `EN_ALGO`, `EN_PRESET`, `EN_K1`, `EN_K2`, `EN_K3`, `EN_K4`. `panel.c` names them SELECT, ALGORITHM, PRESETS, KNOB 1-4 around `firmware/src/app/panel.c:8-9`.
+- Note keys: `NKEYS` is 27 in `firmware/src/app/plat.h:25`, F3 through G5. `plat_keys()` returns the held note-key bits in `firmware/src/app/plat_fm1.c:16`.
+- Audio master: `plat_master()` is declared in `firmware/src/app/plat.h:31` as the MASTER pot value 0-4096.
+- Views/pages: `ui.c` defines `NPAGES` = 7 primary pages and `NVIEWS` = 32 total views around `firmware/src/app/ui.c:38-40`. `VIEW_NAME[]` has 32 names around `firmware/src/app/ui.c:54-58`.
+- Primary page buttons: `VIEW_BTN[]` maps page views to panel buttons around `firmware/src/app/ui.c:60-63`: HOME to Form, ENV to Chord, ARP to Pings, LFO to Bass, SEQ to Drums, FX to Dub, GLO to Setup, SAVE to Noise. `B_SEL` opens the Arrangement/performance view (`V_PERF`) around `firmware/src/app/ui.c:1644`.
+- Knob mapping: each page exposes four knobs through `VIEW_KNOB[NVIEWS][4]` around `firmware/src/app/ui.c:189-245`. `vknob()` selects the page knob around `firmware/src/app/ui.c:256-258`.
+- UI knob codes: `K_LEDS`, `K_CPU`, `K_NONE`, `K_SLOT`, `K_CQ`, `K_CX`, `K_LANE`, `K_LCH`, `K_FILTER`, `K_DUB`, `K_ENERGY`, `K_SPACE`, `K_KSHAPE`, `K_PLAY`, `K_WALK`, `K_LOAD`, `K_VALUES`, `K_SPITCH`, `K_SRATE`, `K_SDEPTH`, `K_SECHO`, `K_TRANS`, `K_CUES`, `K_STORE` are declared around `firmware/src/app/ui.c:163-184`.
+- Sending knobs to engine: `knob_set()` at `firmware/src/app/ui.c:919` stores project state and calls `en_set(k, v)` around `firmware/src/app/ui.c:932`. `turn()` at `firmware/src/app/ui.c:1018` handles encoder steps and acceleration.
+- Pattern page: the Drums button can open Pattern (`V_PAT`). Its four knobs are `K_LANE`, `P_DACCENT`, `K_LCH`, `P_DMODE` in `VIEW_KNOB` around `firmware/src/app/ui.c:217`. The pattern UI comment around `firmware/src/app/ui.c:1534-1536` says KNOB 1 chooses lane, white keys toggle steps, a black key held with a white key accents that step, KNOB 2 sets accent strength, KNOB 3 sets lane chance, KNOB 4 selects Auto or Pattern.
+- Pattern data writes: pattern editing writes `P_DPAT0 + lane`, `P_DACC0 + lane`, and `P_DCH0 + lane` in UI code around `firmware/src/app/ui.c:973`, `firmware/src/app/ui.c:1561-1565`, and `firmware/src/app/ui.c:1555-1556`.
+- Performance controls: `PERF_KEY`, `PERF_NAME`, `PERF_MBIT`, `PERF_FX`, and `PERF_BTHR` around `firmware/src/app/ui.c:1156-1176` describe key assignments: white keys 1-6 mute parts, some black keys trigger throws/solos, and four siren keys use black keys A#4, C#5, D#5, F#5.
