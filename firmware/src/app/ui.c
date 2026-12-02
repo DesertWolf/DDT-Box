@@ -184,7 +184,8 @@ enum { K_LEDS = 200, K_CPU, K_NONE, K_SLOT, K_CQ, K_CX,    /* (the Chords page: 
        K_STORE };                                            /* (the user's, 2026-11-23: the Set page's KNOB 3, the
                                                               * cues' off) the pieces now stored as a set, from the
                                                               * FM-1 itself: the set it goes into (store_turn) */
-static const char *const LANE_NAME[EN_NDRUM] = {"Kick", "Shaker", "Open", "Rim", "Clap"};
+static const char *const LANE_NAME[EN_NPLANE] = {"Kick", "Shaker", "Open", "Rim", "Clap",   /* (the drums' five) */
+                                                  "Stab"};                                   /* (the STAB lane, lane 5) */
 _Static_assert(P_NPARAMS <= K_LEDS, "the knobs' own codes must come after the parameters");
 static const uint16_t VIEW_KNOB[NVIEWS][4] = {
     {K_ENERGY, P_VARY, P_MOTION, P_MOVE},      /* (1.4.0, the user's: Energy here alone (the Arrangement page's
@@ -747,7 +748,7 @@ static int knob_get(int k)
     if (k == K_LANE)
         return ui.lane;
     if (k == K_LCH)
-        return proj.par[P_DCH0 + ui.lane];
+        return proj.par[DCH_PARAM(ui.lane)];
     if (k >= K_FILTER && k <= K_SPACE)
         return ui.mac[k - K_FILTER];
     if (k == K_MODE)
@@ -790,7 +791,7 @@ static void knob_range(int k, int *lo, int *hi)
     } else {
         *lo = 0;
         *hi = k == K_PLAY || k == K_VALUES || k == K_CUES ? 1 : k == K_LOAD || k == K_STORE ? SXW_NSETS - 1 : k == K_TRANS ? EN_NTRANS - 1 : k == K_WALK ? EN_NWALK - 1 : k == K_KSHAPE ? 3 : k == K_MODE ? EN_NMODES - 1 : k == K_LEDS ? 2 : k == K_CPU ? 100 : k == K_SLOT ? EN_NPROG - 1 : k == K_CQ ? EN_NCQ - 1 : k == K_CX ? EN_NCX - 1
-            : k == K_LANE ? EN_NDRUM - 1 : k == K_LCH ? 100 : 0;
+            : k == K_LANE ? EN_NPLANE - 1 : k == K_LCH ? 100 : 0;   /* (the lanes: the drums' five, and the stabs') */
     }
 }
 static const char *knob_name(int k)
@@ -822,7 +823,7 @@ static void knob_text(int k, char *b)
     } else if (k == K_CQ || k == K_CX) {
         en_param_text((k == K_CQ ? P_CQ0 : P_CX0) + ui.slot, v, b);
     } else if (k == K_LANE) {
-        const char *n = LANE_NAME[(unsigned)v < EN_NDRUM ? v : 0];
+        const char *n = LANE_NAME[(unsigned)v < EN_NPLANE ? v : 0];
         while ((*b++ = *n++))
             ;
     } else if (k == K_LCH) {
@@ -970,7 +971,7 @@ static void knob_set(int k, int v)
         ui.lane = (uint8_t)v;
         return;
     } else if (k == K_LCH) {
-        knob_set(P_DCH0 + ui.lane, v);
+        knob_set(DCH_PARAM(ui.lane), v);         /* (the lane's chance: lane 5 the stabs' own) */
         return;
     } else if (k >= K_FILTER && k <= K_SPACE) {
         ui.mac[k - K_FILTER] = (int8_t)v;
@@ -1531,12 +1532,17 @@ static void edit_released(uint32_t held)
 }
 
 /* ---------------------------------------------------------- the pattern --- */
-/* the Drums button a third time: the Pattern page. KNOB 1 the lane (kick, shaker, open hat, rim), the white keys
- * its sixteen steps (a key, a step: on or off), a black key held with a white one: that step accented; KNOB 2
- * the accents' strength, KNOB 3 the lane's chance, KNOB 4 Play: Auto (generated, as ever) or Pattern. The first
- * edit takes the pattern over from what Auto plays. The arrangement still takes lanes out (a Break, a fill) */
+/* the Drums button a third time: the Pattern page. KNOB 1 the lane (kick, shaker, open hat, rim, clap, and lane 5 the
+ * stabs' own), the white keys its sixteen steps (a key, a step: on or off), a black key held with a white one: that
+ * step accented; KNOB 2 the accents' strength, KNOB 3 the lane's chance, KNOB 4 Play: Auto (generated, as ever) or
+ * Pattern. The first edit takes the pattern over from what Auto plays (the stabs' the bar's en_stab_pat). The
+ * arrangement still takes lanes out (a Break, a fill) */
 static const uint8_t STEP_KEY[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};   /* the white keys */
-static uint32_t lane_steps(int d) { return proj.par[P_DMODE] ? (uint32_t)(uint16_t)proj.par[P_DPAT0 + d] : en_drum_pat[d]; }
+static uint32_t lane_steps(int d)              /* a lane's steps as the page shows them (lane 5 the stabs': Auto's
+                                                  * the bar's generated pattern, Play: Pattern the lane's own) */
+{
+    return proj.par[P_DMODE] ? (uint32_t)(uint16_t)proj.par[DPAT_PARAM(d)] : d < 5 ? en_drum_pat[d] : en_stab_pat;
+}
 static void pattern_key(uint32_t key, uint32_t keys)
 {
     int st, d = ui.lane, acc;
@@ -1551,18 +1557,18 @@ static void pattern_key(uint32_t key, uint32_t keys)
     black = keys;
     if (!proj.par[P_DMODE]) {                    /* the first edit: Auto's pattern, taken over */
         int k;
-        for (k = 0; k < EN_NDRUM; k++)
-            knob_set(P_DPAT0 + k, (int)(int16_t)(uint16_t)en_drum_pat[k]);
+        for (k = 0; k < EN_NPLANE; k++)
+            knob_set(DPAT_PARAM(k), (int)(int16_t)(uint16_t)(k < 5 ? en_drum_pat[k] : en_stab_pat));
         knob_set(P_DMODE, 1);
     }
-    m = (uint32_t)(uint16_t)proj.par[P_DPAT0 + d];
-    acc = (int)((uint32_t)(uint16_t)proj.par[P_DACC0 + d] >> st & 1u);
+    m = (uint32_t)(uint16_t)proj.par[DPAT_PARAM(d)];
+    acc = (int)((uint32_t)(uint16_t)proj.par[DACC_PARAM(d)] >> st & 1u);
     if (black) {                                 /* accent it (on, too), or not */
-        knob_set(P_DACC0 + d, (int)(int16_t)(uint16_t)((uint32_t)(uint16_t)proj.par[P_DACC0 + d] ^ (1u << st)));
-        knob_set(P_DPAT0 + d, (int)(int16_t)(uint16_t)(m | 1u << st));
+        knob_set(DACC_PARAM(d), (int)(int16_t)(uint16_t)((uint32_t)(uint16_t)proj.par[DACC_PARAM(d)] ^ (1u << st)));
+        knob_set(DPAT_PARAM(d), (int)(int16_t)(uint16_t)(m | 1u << st));
         acc = !acc;
     } else {
-        knob_set(P_DPAT0 + d, (int)(int16_t)(uint16_t)(m ^ 1u << st));
+        knob_set(DPAT_PARAM(d), (int)(int16_t)(uint16_t)(m ^ 1u << st));
     }
     t[0] = 0;
     itoa_u((uint32_t)st + 1u, t);
@@ -1572,7 +1578,7 @@ static void pattern_key(uint32_t key, uint32_t keys)
         sp_buf[0] = 0;
         sp_cat("Step ");
         sp_cat(t);
-        sp_cat(black ? (acc ? " accented" : " not accented") : (proj.par[P_DPAT0 + d] >> st & 1 ? " on" : " off"));
+        sp_cat(black ? (acc ? " accented" : " not accented") : (proj.par[DPAT_PARAM(d)] >> st & 1 ? " on" : " off"));
         ann_say(sp_buf, 0, ANN_NOW);
         sp_said = 1;
     }
@@ -5011,21 +5017,21 @@ static void restore_watch(void)
     }
 }
 
-/* the Pattern page: the four lanes, sixteen steps each, the lane edited lit, the accents taller, the step
- * playing a column */
+/* the Pattern page: the six lanes (the drums' five, and the stabs'), sixteen steps each, the lane edited lit, the
+ * accents taller, the step playing a column */
 static void draw_pattern(void)
 {
-    static const uint16_t C[EN_NDRUM] = {K_PULSE, K_TEXT, K_DIM, K_RIM, K_CLAP};
-    static const char *const SH[EN_NDRUM] = {"KICK", "SHKR", "OPEN", "RIM", "CLAP"};
+    static const uint16_t C[EN_NPLANE] = {K_PULSE, K_TEXT, K_DIM, K_RIM, K_CLAP, K_PAD};
+    static const char *const SH[EN_NPLANE] = {"KICK", "SHKR", "OPEN", "RIM", "CLAP", "STAB"};
     int l, i, pos = en_drum_pos[0];
     text_c(120, MAIN_SHIFT - 1, &FONT_XS, proj.par[P_DMODE] ? "PLAY: THE PATTERN" : "PLAY: AUTO (A KEY TAKES IT OVER)",
            proj.par[P_DMODE] ? K_ACC : K_DIM);
     if (en_playing)
-        cv_round(37 + pos * 12, 15, 11, 86, 2, K_PANEL);   /* (five lanes, 17 px apart) */
-    for (l = 0; l < EN_NDRUM; l++) {
-        uint32_t p = lane_steps(l), a = proj.par[P_DMODE] ? (uint32_t)(uint16_t)proj.par[P_DACC0 + l] : 0u;
+        cv_round(37 + pos * 12, 15, 11, 102, 2, K_PANEL);   /* (six lanes, 17 px apart) */
+    for (l = 0; l < EN_NPLANE; l++) {
+        uint32_t p = lane_steps(l), a = proj.par[P_DMODE] ? (uint32_t)(uint16_t)proj.par[DACC_PARAM(l)] : 0u;
         int32_t y = 17 + l * 17, sel = l == ui.lane;
-        int maybe = proj.par[P_DMODE] ? proj.par[P_DCH0 + l] < 50 : l == 4;   /* (a chance under half: rings) */
+        int maybe = proj.par[P_DMODE] ? proj.par[DCH_PARAM(l)] < 50 : l == 4;   /* (a chance under half: rings) */
         if (sel)
             cv_round(2, y - 2, 236, 17, 4, mix(K_BG, K_PANEL, 10));
         cv_text(5, y + 1, &FONT_XS, SH[l], sel ? K_TEXT : K_DIM);
@@ -5046,7 +5052,7 @@ static void draw_pattern(void)
             }
         }
     }
-    text_c(120, 104, &FONT_XS, "WHITE: STEPS   BLACK + WHITE: ACCENT", K_DIM);
+    text_c(120, 124, &FONT_XS, "WHITE: STEPS   BLACK + WHITE: ACCENT", K_DIM);
 }
 
 /* (1.5.0, the user's: "info on the current set, such as the list of songs") the Set page (GLO again): the eight pieces
@@ -5714,8 +5720,8 @@ static void draw_main(void)
     ui.grid_said = 0;
     if (ui.view == V_PAT) {                      /* the Pattern page: the steps */
         h = hash(hash(0x50415454u, ui.lane | (uint32_t)proj.par[P_DMODE] << 4 | (uint32_t)en_drum_pos[0] << 8), en_playing);
-        for (i = 0; i < EN_NDRUM; i++)
-            h = hash(hash(h, lane_steps((int)i)), (uint32_t)(uint16_t)proj.par[P_DACC0 + i]);
+        for (i = 0; i < EN_NPLANE; i++)
+            h = hash(hash(h, lane_steps(i)), (uint32_t)(uint16_t)proj.par[DACC_PARAM(i)]);
         h = hash(h, (uint32_t)oct_ring_on(now) | (uint32_t)big_on(now) << 8);
         if (h != ui.sig[1] || oct_ring_on(now) || big_on(now)) {
             ui.sig[1] = h;
@@ -6778,7 +6784,7 @@ static void speak_dump(void)
                 else if (k == K_LANE)
                     ui.lane = (uint8_t)x;
                 else if (k == K_LCH)
-                    proj.par[P_DCH0 + ui.lane] = (int16_t)x;
+                    proj.par[DCH_PARAM(ui.lane)] = (int16_t)x;
                 else if (k == K_VALUES)
                     proj.values = (uint8_t)x;
                 else if (k == K_TRANS)
