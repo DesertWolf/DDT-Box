@@ -18,6 +18,8 @@
  *                                the song's intro and outro against its main, LU x10; lvu10 the intro's bars 10 LU
  *                                under it)
  *   peakreset                    restart the output peak (expect peak_db_min / peak_db_max)
+ *   stabwatch                    (the STAB lane) the stabs' strikes counted from here, read from the engine's own
+ *                                bar record (expect stabhits, stabmask, staboutside, stabpat)
  *   shot FILE.png                save the screen
  *   storescreen N                the project saved with the piece's view N, as a 1.4.0 build with six views would
  *   leds                         print the lit buttons and keys
@@ -633,6 +635,34 @@ static void crec_poll(void)                      /* (each ms of the run) */
                 crec_line("PAR", i, en_par_now(i)), crs.par[i] = (int16_t)en_par_now(i);
     }
 }
+/* (the STAB lane) stabwatch: the stabs' strikes from here, read from the engine's own bar record — en_stab_v: this
+ * bar's stabs' strength as struck, each downbeat cleared (amb.c); a step read once a bar (en_bars: the sixteenths
+ * ticked, the bar the last one was on (en_bars - 1) / 16). Counted: the strikes, the steps they fell on (a mask: bit i
+ * step i+1, the bars watched together), those outside the STAB lane's programmed steps (Play: Pattern: what plays, so
+ * these say the lane fires as written; Play: Auto: what plays is the generated bar, so the generative pattern shows
+ * here), and the bar's generated pattern itself (Auto's, from stabs_bar). The host's own probe: the engine untouched */
+static int stb_on;
+static uint32_t stb_hits, stb_mask, stb_out, stb_seen, stb_bar;
+static void stab_poll(void)                      /* (each ms of the run) */
+{
+    uint32_t bar, m = 0;
+    int i;
+    if (!stb_on || !en_playing || !en_bars)
+        return;
+    bar = (en_bars - 1u) >> 4;                   /* (the bar the last tick was on) */
+    if (bar != stb_bar)
+        stb_bar = bar, stb_seen = 0;             /* (a new bar: its steps strike again) */
+    for (i = 0; i < 16; i++)
+        if (en_stab_v[i])
+            m |= 1u << i;
+    m &= ~stb_seen;
+    if (m) {
+        const uint32_t prog = (uint32_t)(uint16_t)en_par_now(P_DPAT5);   /* (the lane's own steps, as it plays) */
+        stb_seen |= m, stb_mask |= m;
+        stb_hits += (uint32_t)__builtin_popcount(m);
+        stb_out += (uint32_t)__builtin_popcount(m & ~prog);
+    }
+}
 /* (step 7) a scenario's own cues: `cue` lines gathered a piece at a time, `cuesave` puts them into the project as a set
  * would (and saves WORK: they then live in its frame, as on the FM-1) */
 static d1c_cue_t hc_q[NPIECES][CUE_MAX];
@@ -1047,6 +1077,7 @@ static void run_ms(uint32_t ms)
             ui_input_only();
         }
         crec_poll();                             /* (step 7: cuerec's) */
+        stab_poll();                             /* (the STAB lane: stabwatch's) */
         if (film && (double)now_ms >= film_due) {
             film_frame();
             film_due += 1000.0 / 30.0;
@@ -1545,7 +1576,16 @@ static int expect(const char *what, const char *val)
         for (l = 0; l < EN_NLOOP; l++)
             for (i = 0; i < EN_LOOP_MAX; i++)
                 got += en_loop_note[l][i] >= 0;
-    } else if (!strncmp(what, "par", 3)) {        /* parN: parameter N (amb.h P_*) */
+    }
+    else if (!strcmp(what, "stabhits"))          /* (stabwatch) the stabs struck since there */
+        got = (int)stb_hits;
+    else if (!strcmp(what, "stabmask"))          /* the steps they fell on (a mask: bit i step i+1) */
+        got = (int)stb_mask;
+    else if (!strcmp(what, "staboutside"))       /* ... and those outside the STAB lane's programmed steps */
+        got = (int)stb_out;
+    else if (!strcmp(what, "stabpat"))           /* the bar's generated stab pattern (Auto plays this) */
+        got = (int)en_stab_pat;
+    else if (!strncmp(what, "par", 3)) {        /* parN: parameter N (amb.h P_*) */
         int k = atoi(what + 3);
         if (k < 0 || k >= P_NPARAMS) {
             printf("  FAIL expect %s: no such parameter (0..%d)\n", what, P_NPARAMS - 1);
@@ -2109,6 +2149,9 @@ int main(int argc, char **argv)
         }
         else if (!strcmp(cmd, "peakreset"))
             peak_out = 0.0f;
+        else if (!strcmp(cmd, "stabwatch")) {   /* (the STAB lane) the strikes counted from here */
+            stb_on = 1, stb_hits = 0, stb_mask = 0, stb_out = 0, stb_seen = 0, stb_bar = 0xFFFFFFFFu >> 4;
+        }
         else if (!strcmp(cmd, "shot")) {
             snprintf(out, sizeof out, "%s/%s", dir, a);
             png_write(out);

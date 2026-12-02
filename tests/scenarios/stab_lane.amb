@@ -1,0 +1,124 @@
+# (1.5.0, the STAB lane) the Pattern page's sixth lane: Play: Pattern, its own steps 1, 5, 9, 13, step 5 accented,
+# four whole bars fired as written (the host's stabwatch: the engine's own bar record, en_stab_v), then Play: Auto
+# again (the generative bar, not the lane's steps), then saved and reloaded. The chance is moved to 60 before the
+# save so the reload shows it came back. (host-only probes: host/amb_host.c; NOTES.)
+listen
+wait 3000
+expect playing 1
+expect par172 100
+tap SEQ
+tap SEQ
+tap SEQ
+tap SEQ
+wait 500
+expect view 16
+spin K1 5
+wait 300
+said Lane Stab
+spin K4 1
+wait 300
+said Play Pattern
+expect par105 1
+expect par170 0
+expect par171 0
+wav stab_lane.wav
+tapkey w0
+wait 300
+said Step 1 on
+expect par170 1
+key b0 down
+tapkey w4
+key b0 up
+wait 300
+said Step 5 accented
+expect par170 17
+expect par171 16
+tapkey w8
+wait 300
+said Step 9 on
+expect par170 273
+tapkey w12
+wait 300
+said Step 13 on
+expect par170 4369
+expect par172 100
+# (four whole bars, from the top so the bars are the engine's bars 1..4: stop, start again, watch)
+tap PLAY
+wait 300
+tap PLAY
+wait 300
+stabwatch
+bar 1
+expect stabhits 4
+expect stabmask 4369
+expect staboutside 0
+bar 2
+expect stabhits 8
+expect stabmask 4369
+expect staboutside 0
+bar 3
+expect stabhits 12
+expect stabmask 4369
+expect staboutside 0
+bar 4
+expect stabhits 16
+expect stabmask 4369
+expect staboutside 0
+# (Play: Auto again: the stabs from the generative bar, not from the lane's steps (which stay as they were))
+spin K4 -1
+wait 300
+said Play Auto
+expect par105 0
+expect par170 4369
+expect par171 16
+expect par172 100
+tap PLAY
+wait 300
+tap PLAY
+wait 300
+stabwatch
+bar 4
+expect stabhits >0
+expect staboutside >0
+expect stabmask !=4369
+expect par170 4369
+# (the lane's chance, moved before the save so the reload shows it)
+spin K3 -40
+wait 300
+said Chance 60
+expect par172 60
+tap PLAY
+wait 6000
+expect store_writes >3
+reboot
+wait 2000
+expect format 38
+expect par170 4369
+expect par171 16
+expect par172 60
+expect par105 0
+# (the reloaded lane plays its own steps again)
+tap SEQ
+tap SEQ
+tap SEQ
+tap SEQ
+wait 500
+expect view 16
+spin K1 5
+wait 300
+said Lane Stab
+spin K4 1
+wait 300
+said Play Pattern
+expect par105 1
+expect par170 4369
+expect par171 16
+expect par172 60
+tap PLAY
+wait 300
+tap PLAY
+wait 300
+stabwatch
+bar 4
+expect staboutside 0
+expect stabhits >0
