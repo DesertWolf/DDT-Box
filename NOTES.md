@@ -144,3 +144,47 @@ Context: DDT Box is a DUB-1 fork. It should replace the generative/self-playing 
 - Host-only probes for it (the engine untouched): `stabwatch` (host/amb_host.c:2152) starts a watch, `stab_poll()` (host/amb_host.c:638-665, called each simulated ms at host/amb_host.c:1080) reads the engine's own bar record en_stab_v (a step read once a bar, the bar (en_bars - 1) / 16) against the lane's live steps en_par_now(P_DPAT5); `expect stabhits / stabmask / staboutside / stabpat` (host/amb_host.c:1580-1587).
 - Audio rendered: `build/host/amb_host tests/scenarios/stab_lane.amb build/scenarios/stab_lane` -> build/scenarios/stab_lane/stab_lane.wav (40.5 s, 6.4 MB; the `wav stab_lane.wav` line in the scenario; peaks: the four Pattern bars -9.4 dBFS, the Auto bars -9.9, the reloaded run -16.1).
 - Full regression after it: ./build.sh succeeded (amb.bin 321396 B, loader ota.bin 6819 B, amb.fwsc 609975 B); tests/run_tests.sh - `scenario-stab_lane` ok (the scenario list is a glob of tests/scenarios/*.amb), and the only reds are the ones recorded above: `amb` (tests/host/amb_test.c:1790), `dub1-set`, `dub1-sets`, `cue-editor`, `make-set`. No new failures, and `tests/host/dub1_sets_test.mjs` was not run down again.
+
+## Browser emulator
+
+The local browser emulator (`web/emu/build.sh` -> `build/emu/`) built and served on WSL (GameWolf, Ubuntu 26.04) with no changes to engine, UI or save code and no script edits - the build ran as written once the toolchain was on PATH.
+
+### Toolchain installed (WSL)
+
+EMULATOR.md's browser-emulator section (written for a Mac) points at Emscripten via emsdk; the Mac only needed a private Python because its system `python3` was 3.6. On this WSL box that problem does not exist, so it was done straight with apt-emscripten not used in favour of emsdk (matching the repo's documented flow):
+
+- WSL already had what the other steps need: Python 3.14.4 (>= emsdk's 3.10 floor), Node 26 via nvm, Pillow 13. So the only thing to install was Emscripten.
+- `git clone --depth 1 https://github.com/emscripten-core/emsdk.git ~/emsdk`
+- `cd ~/emsdk && ./emsdk install latest && ./emsdk activate latest` - `latest` resolved to **emsdk 7.0.1** (emcc 7.0.1), which pulled its own **node 24.19.0** and the wasm binaries into `~/emsdk` (outside the repo, so nothing to gitignore). No `uv`/private Python and no `EMSDK_PYTHON` needed - emsdk used the system `python3`.
+- In each new terminal, before building: `source ~/emsdk/emsdk_env.sh` (puts `emcc` and its node on PATH). Verified: `emcc --version` -> 7.0.1.
+- No WASI SDK was needed: the build is Emscripten-only (`emcc ... -sSTANDALONE_WASM`).
+- `build/gen/felucca_font.h` already existed from the earlier firmware/host build, so `build.sh`'s font step (`python3 tools/gen_font.py`) was skipped and the Pillow/libraqm/FriBiDi wrapper (`gen_font_noraqm.py`) was never needed.
+- No sibling `../fm1-reader` checkout: `build.sh` printed its usual note ("no fm1-reader ... the screen reader says the screen's own text, with no voice of its own") and the emulator still built fine. If the reader's voice is wanted later, set `FM1_READER=/path/to/fm1-reader/web` (it needs `words.js` and `espeak/espeak.wasm`).
+
+### Build
+
+```
+source ~/emsdk/emsdk_env.sh                 # emcc 7.0.1 on PATH (per new terminal)
+sh web/emu/build.sh                          # -> build/emu/ (build/emu/amb.wasm 482361 B)
+```
+
+`build.sh` did `cd` to the repo root itself (`cd "$(dirname "$0")/../.."`), so it runs from anywhere; no path fixes were required. Only two harmless compiler warnings appeared (`-Wunsequenced-volatile` at `firmware/src/app/ui.c:3159` and `host/amb_host.c:560`); they are the same as on the host build and not errors. Outputs written to `build/emu/`: `amb.wasm`, `index.html`, `worklet.js`, `dub1container.js`, `dub1sets.js` (no `reader/` - see the fm1-reader note).
+
+### Serve (keeps running after this session)
+
+Started detached from the output folder, so it survives the terminal closing:
+
+```
+cd build/emu
+setsid nohup python3 -m http.server 8000 --bind 0.0.0.0 >/tmp/opencode/emu_http.log 2>&1 &
+```
+
+Bound to `0.0.0.0` (the default) rather than `127.0.0.1` so WSL's localhost forwarding reaches it from Windows; a plain foreground `python3 -m http.server 8000` from `build/emu` is equivalent. Confirmed serving: `index.html` and `amb.wasm` both HTTP 200. To stop it: `kill <pid>` (the pid is in `ss -ltnp | grep :8000`).
+
+### Open from Windows on GameWolf
+
+WSL forwards localhost, so open in a browser (Chrome or Edge, for Web MIDI):
+
+- http://localhost:8000/  (serves `index.html` at the root)
+
+That page is the FM-1 panel in the browser: click the buttons, turn the knobs, hear it live - the way to try the STAB lane (Pattern page's sixth lane) without a device.
