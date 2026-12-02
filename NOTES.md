@@ -53,3 +53,25 @@ Context: DDT Box is a DUB-1 fork. It should replace the generative/self-playing 
 - Stab fire: `stab_fire()` at `amb.c:1901` starts the chord voice envelopes, FM/detune values, MIDI note, `st_env`, `st_fenv`, `st_throw`, `en_stab_vel`, `en_stab_thrown`, and echo throw state.
 - Stab render: `render_stabs()` at `amb.c:4978` draws the four voices, their envelope, filter, pan gains, and FM state. `render_chunk()` calls it at `amb.c:6291`.
 - Echo throw: a thrown stab raises `st_throw` in `stab_fire()` around `amb.c:1930`; `render_stabs()` decays it around `amb.c:5131`; echo code gives throws extra echo send/head/feedback around `amb.c:3540`, `amb.c:3564`, and `amb.c:5927`.
+
+## FX, ducking, percussion, and noise
+
+- Echo state: `echo_send`, `rev_send`, `echo_len`, `echo_len_t`, `echo_fb`, `ein_gain`, `echo_t60` at `amb.c:1303`; `fb_cap` at `amb.c:1304`; tape band-pass constants `tape_lpc` and `tape_hpc` around `amb.c:1307`.
+- Echo parameter application: `P_ECHO` sets `echo_send` around `amb.c:4028`; `P_ETIME` calls `echo_time()` around `amb.c:4029`.
+- Echo time: `echo_time()` at `amb.c:3404` recalculates echo length, feedback from `echo_t60`, and tape limits.
+- Echo loop: `echoes()` at `amb.c:3491` runs the tape echo: delayed heads, wow, throw-only second head, feedback filtering, and feedback boost. `render_chunk()` calls it at `amb.c:6349`.
+- Echo sends: layer renders accumulate `esend[]`, `rsend[]`, and `tsend[]` before `render_chunk()`; `render_chunk()` combines echo inputs at `amb.c:6349` and echo gain at `amb.c:6269`.
+- Throw feedback boost: `thr_mx` is declared around `amb.c:883`, calculated around `amb.c:6537`, and used to push echo feedback toward `THR_FB` around `amb.c:3542`.
+- Plate/reverb: Dattorro plate starts at `amb.c:3242`; delay-line table `dl_t dl[L_N]` is at `amb.c:3262`; `reverb()` at `amb.c:3292` implements predelay, diffusers, modulated allpasses, damping, cross-feedback, and stereo taps. `render_chunk()` runs it at `amb.c:6375-6387`.
+- Cloud/granular reverb: `amb.c:3570` describes the cloud based on JIANT; `render_chunk()` calls `cloud()` around `amb.c:6373`, feeds cloud grains into the plate, and blends the plate back into the cloud line.
+- Duck state: `duck_x`, `duck_d`, `duck_depth`, and `duck_rel` at `amb.c:1284`; bass-specific `duck_xb`, `duck_db`, and `duck_relb` at `amb.c:1285`.
+- Duck application: `P_DUCK` sets `duck_depth` around `amb.c:4083`; release coefficients are initialized around `amb.c:4509`.
+- Kick duck trigger: in `tick()`, when the kick hits, `duck_x` and `duck_xb` are raised around `amb.c:3162`.
+- Duck mixing: `render_chunk()` advances duck envelopes around `amb.c:6342`; `dg` lightly ducks the general mix/echo/plate path, while `dgb` deeply ducks the separate bass bus `bassb[]` around `amb.c:6399`.
+- Strike echo-return duck: `ec_dk` and `ec_dd` are declared around `amb.c:1184`; `stab_fire()` sets `ec_dk` around `amb.c:1920`; `render_chunk()` ducks echo returns around `amb.c:6352`. Throws override this partially using `st_throw` and `thr_mx`.
+- Percussion voices: `EN_NDRUM` is 5 in `amb.h:33`: kick, shaker, open hat, rim, clap. `drum_t drum[EN_NDRUM]` is at `amb.c:1265`; generated patterns `drum_pat[EN_NDRUM]` at `amb.c:1266`; current bar patterns `bar_k`, `bar_sh`, `bar_op` at `amb.c:1332`.
+- Drum firing: `drum_fire()` at `amb.c:1998` starts a drum voice; `drum_hit()` at `amb.c:2042` applies per-phrase hat lateness before calling `drum_fire()`. `tick()` triggers kick/shaker/open hat around `amb.c:3157-3172` using `dhit()` chance and accent.
+- Drum render: `render_drums()` at `amb.c:5337` renders the drum voices; `render_chunk()` calls it at `amb.c:6313`.
+- Bass render: `render_bass()` at `amb.c:5155` renders the sub bass bus; `render_chunk()` calls it at `amb.c:6297`.
+- Noise/crackle: `crackle_vol` at `amb.c:1308` is set by `P_CRACKLE` around `amb.c:4081`. `noise_step()` at `amb.c:5687` handles grid clicks/character hits; `render_crackle()` at `amb.c:5739` renders the vinyl bed. `render_chunk()` calls it at `amb.c:6323`.
+- Kick rumble: `P_RUMBLE` around `amb.c:4170`, `rumble_block()` at `amb.c:4864`, and the call in `render_chunk()` at `amb.c:6336` provide the low rumble bus built from the kick.
