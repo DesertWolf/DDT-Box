@@ -120,3 +120,11 @@ Context: DDT Box is a DUB-1 fork. It should replace the generative/self-playing 
 - Host scenario timing: 12788 ms simulated, 232 blits, render 0.6% of real host time.
 - No code or feature changes were made for this status check.
 - Known upstream flaky test remains noted: `tests/host/dub1_sets_test.mjs`; it was not investigated or fixed.
+
+## Stab lane progress
+
+- Engine params P_DPAT5, P_DACC5, P_DCH5 added last in the enum, at 170-172, so every earlier parameter keeps its saved place; P_NPARAMS is now 173 (firmware/src/dsp/amb.h:190, the PARAMS[] row at firmware/src/dsp/amb.c:98).
+- EN_NPLANE is 6, lane 5 the stabs' (firmware/src/dsp/amb.h:34); the accessor macros DPAT_PARAM(l), DACC_PARAM(l), DCH_PARAM(l) map lanes 0-4 to the drums' slots and lane 5 to the new three (firmware/src/dsp/amb.h:198-200).
+- dhit() reads a lane's chance and accents through those macros, so lane 5 shares the drums' chance and accent semantics (firmware/src/dsp/amb.c:3108-3117).
+- Play: Pattern fires stabs from lane 5's steps in tick(), chance and accent applied by dhit(5, ..), and a step the chance drops is not recorded in en_stab_v; Auto still plays the generated en_stab_pat, bit for bit as before (firmware/src/dsp/amb.c:3188-3207).
+- Still open: the Pattern page for lane 5, the three params in the save formats and the pieces' recipes, tests. ./build.sh succeeded (amb.bin 321204 B, amb.fwsc 609975 B).
