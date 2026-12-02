@@ -36,3 +36,20 @@ Context: DDT Box is a DUB-1 fork. It should replace the generative/self-playing 
 - Existing user pattern storage: `P_DPAT0` through `P_DPAT4`, `P_DACC0` through `P_DACC4`, `P_DCH0` through `P_DCH4`, and `P_DACCENT` in `amb.h:89-91`. These are 16-step pattern bits, per-step accent bits, per-step chance values, and a global unaccented level reduction.
 - Pattern hit logic: `dpat()` at `amb.c:3069` chooses user pattern bits or generated pattern; `dhit()` at `amb.c:3106` applies per-step chance and accent to drum velocity.
 - Screen lanes: `lanes()` at `amb.c:3072` builds `en_lane[0..5]`, stab velocity, kick velocity, and hat velocity for display. These lanes are useful for mapping a future step sequencer to the existing engine.
+
+## Stab and chord voice
+
+- Chord model: `amb.h:3-11` describes the lead as `CHORD`: four voices struck together on a Euclidean pattern through a resonant low-pass, with echo and plate sends.
+- Voices: `stab_t` at `amb.c:1169` holds two oscillators, note, and MIDI note per voice. `EN_NPAD` is 4 in `amb.h:34`.
+- Voice table: `CV[]` at `amb.c:1198` sets attack, decay, filter envelope, FM ratio, FM index, and gain. Voice enum at `amb.c:1197`: `CV_SAWS`, `CV_KEYS`, `CV_ORGAN`, `CV_PAD`, `CV_BELL`, `CV_WHEEL`, `CV_NOISE`.
+- Pan/spread: `STAB_PAN[]` at `amb.c:1189` and left/right gain tables around `amb.c:1190` spread the four chord voices.
+- Chord voicing: `voice_chord()` at `amb.c:1366` fills `chord_pcs[]`, `stab[i].note`, `en_chord[i]`, `en_chord_root`, and `en_chord_n`. It uses either written progression slots or scale degrees.
+- Chord change: `chord_change()` at `amb.c:1603` advances to the next chord/slot; `bar_start()` calls it around `amb.c:3007` when Drift or a chord change is pending.
+- Stab pattern state: `stab_k`, `stab_kb`, `stab_rot`, and `stab_home` around `amb.c:1840` store the stable home pattern before bar gaps.
+- Stab home pattern: `stabs_home()` at `amb.c:1847` converts the `Stabs` parameter into a count and Euclidean pattern using `en_euclid()`.
+- Stab pattern evolution: `stabs_evolve()` at `amb.c:1855` rotates the pattern or changes its count; called from `bar_start()` around `amb.c:3013`.
+- Bar stab mask: `stabs_bar()` at `amb.c:1868` applies section behavior and random gaps, then sets `en_stab_pat` around `amb.c:1891`.
+- Stab trigger in the grid: `tick()` checks `en_stab_pat` at `amb.c:3186`; velocity is randomized around `amb.c:3193`, and `stab_fire()` is called unless the chord is muted.
+- Stab fire: `stab_fire()` at `amb.c:1901` starts the chord voice envelopes, FM/detune values, MIDI note, `st_env`, `st_fenv`, `st_throw`, `en_stab_vel`, `en_stab_thrown`, and echo throw state.
+- Stab render: `render_stabs()` at `amb.c:4978` draws the four voices, their envelope, filter, pan gains, and FM state. `render_chunk()` calls it at `amb.c:6291`.
+- Echo throw: a thrown stab raises `st_throw` in `stab_fire()` around `amb.c:1930`; `render_stabs()` decays it around `amb.c:5131`; echo code gives throws extra echo send/head/feedback around `amb.c:3540`, `amb.c:3564`, and `amb.c:5927`.
