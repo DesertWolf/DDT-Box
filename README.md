@@ -1,6 +1,8 @@
-# DUB-1 for the M-VAVE FM-1
+# DDT Box (fork of DUB-1) for the M-VAVE FM-1
 
-DUB-1 turns the M-VAVE FM-1 into a generative dub techno machine. It plays itself
+Based on DUB-1 by sbegueria (built on AMB-1, Felucca and others), GPL-3.0.
+
+DDT Box turns the M-VAVE FM-1 into a generative dub techno machine. It plays itself
 from the moment it's switched on: chord stabs through a resonant low-pass into a tape echo, short
 FM pings on loops of unequal length, a sub bass on one of five grooves, a kick that ducks the rest
 (four on the floor, or sparser, a phrase at a time), a shaker and an open hat, and a crackle that
