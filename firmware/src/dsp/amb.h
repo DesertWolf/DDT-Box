@@ -31,6 +31,7 @@
 #define EN_NLOOP 4                     /* ping loops */
 #define EN_LOOP_MAX 29
 #define EN_NDRUM 5                     /* kick, shaker, open hat, rim, clap */
+#define EN_NPLANE 6                    /* (the STAB lane) the pattern lanes: the drums' five, lane 5 the stabs' */
 #define EN_NPAD 4                      /* chord voices */
 
 /* modes: pools relative to the root (bit i: root + i semitones) */
@@ -182,12 +183,21 @@ enum {
      * phrase's line); 0 every 4-14, over 2-5, as before 35 (an older save's piece you changed keeps it). Each piece's
      * own, on no knob */
     P_SWEEP,
+    /* (the STAB lane) the stabs' own pattern lane, lane 5 (EN_NPLANE): its sixteen steps (bit i: step i, as int16), its
+     * accents, its chance (%), exactly the drums' lanes 0-4's semantics. Drum play (P_DMODE): Pattern plays these steps,
+     * Chance lets each through, the unaccented quieter as Accent turns up; Auto, as ever, the generated bar
+     * (en_stab_pat), which these leave be. (The format's last three, so every parameter before keeps its place) */
+    P_DPAT5, P_DACC5, P_DCH5,
     P_NPARAMS
 };
 typedef struct {
     const char *name;
     int16_t lo, hi, def;
 } en_param_t;
+/* a pattern lane's parameters (lanes 0-4 the drums', 5 the stabs': the format's last, hence the map) */
+#define DPAT_PARAM(l) ((l) < 5 ? P_DPAT0 + (l) : P_DPAT5)
+#define DACC_PARAM(l) ((l) < 5 ? P_DACC0 + (l) : P_DACC5)
+#define DCH_PARAM(l)  ((l) < 5 ? P_DCH0 + (l) : P_DCH5)
 const en_param_t *en_param_info(int i);
 void en_param_text(int i, int v, char *buf);   /* the value as the screen shows it (10 bytes) */
 

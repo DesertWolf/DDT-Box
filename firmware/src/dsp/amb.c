@@ -95,6 +95,7 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Looseness", 0, 100, 100},
     {"Drift", 0, 100, 0}, {"Chord LFO", -50, 50, 0}, {"Noise LFO", -50, 50, 0},
     {"Throws at", 1, 100, 40}, {"Sweep pace", 0, 1, 1},
+    {"Stab steps", -32768, 32767, 0}, {"Stab acc", -32768, 32767, 0}, {"Stab chance", 0, 100, 100},
 };
 const en_param_t *en_param_info(int i) { return (i >= 0 && i < P_NPARAMS) ? &PARAMS[i] : &PARAMS[0]; }
 
@@ -3102,14 +3103,15 @@ EN_COLD static void lanes(void)
     }
 }
 
-/* a pattern's hit: its chance (Play: Pattern only, so Auto's music stays as it was), its accent */
+/* a pattern lane's hit (d: 0-4 the drums', 5 the stabs'): its chance (Play: Pattern only, so Auto's music stays as it
+ * was), its accent */
 static int dhit(int d, int st, float *vel)
 {
     if (!par[P_DMODE])
         return 1;
-    if (par[P_DCH0 + d] < 100 && frand() * 100.0f >= (float)par[P_DCH0 + d])
+    if (par[DCH_PARAM(d)] < 100 && frand() * 100.0f >= (float)par[DCH_PARAM(d)])
         return 0;
-    if (!((uint32_t)(uint16_t)par[P_DACC0 + d] >> st & 1u))
+    if (!((uint32_t)(uint16_t)par[DACC_PARAM(d)] >> st & 1u))
         *vel *= 1.0f - 0.006f * (float)par[P_DACCENT];   /* (the unaccented, quieter as Accent turns up) */
     return 1;
 }
@@ -3183,20 +3185,26 @@ EN_COLD static void tick(void)
         bass_hit(first >> st & 1u, ph.oct >= 0 && pcount(below) == ph.oct % (pcount(bar_bass) > 1 ? pcount(bar_bass) : 1) && st,
                  st);
     }
-    if (en_stab_pat >> st & 1u) {               /* (the random draws made muted or not: the music goes on the same) */
-        uint32_t later = en_stab_pat >> (st + 1);
-        /* (format 30, the user's: Vary 0 no variation at all) the throws as the chord's amount (Vary plus its trim):
-         * none at 0 or Hold; as the looseness had them at the piece's own (P_TVARY), more or fewer either side */
-        int last = !later, thr = (fill && last) ||
-                                 frand() < fm_minf(0.12f * loose() * (sec == SEC_BREAK ? 1.5f : 1.0f) * throw_mul *
-                                                   fm_minf(100.0f * lay_a[VY_CHORD] / (float)par[P_TVARY], 3.0f), 0.6f);
-        float vel = st == (int)__builtin_ctz(en_stab_pat) ? 0.9f + 0.1f * frand() : 0.65f + 0.25f * frand();
-        if (!(mutes & EN_M_CHORD))
-            stab_fire(vel, thr || (perf & EN_PF_THROW) || (fxm >> EN_FX_THROW & 1u) || song_thr);
-        en_stab_v[st] = (uint8_t)(fm_minf(vel, 1.0f) * 255.0f);   /* (the chord's page: as struck) */
-        if (en_stab_thrown)
-            en_stab_thr |= (uint16_t)(1u << st);
-        en_stab_t60 = st_t60;
+    {   /* (the STAB lane) Play: Pattern, lane 5's own steps, its chance and its accents (dhit, as the drums' lanes);
+         * Auto, the bar's generated pattern, as ever */
+        const uint32_t spat = par[P_DMODE] ? (uint32_t)(uint16_t)par[DPAT_PARAM(5)] : en_stab_pat;
+        if (spat >> st & 1u) {                  /* (the random draws made muted or not: the music goes on the same) */
+            uint32_t later = spat >> (st + 1);
+            /* (format 30, the user's: Vary 0 no variation at all) the throws as the chord's amount (Vary plus its trim):
+             * none at 0 or Hold; as the looseness had them at the piece's own (P_TVARY), more or fewer either side */
+            int last = !later, thr = (fill && last) ||
+                                     frand() < fm_minf(0.12f * loose() * (sec == SEC_BREAK ? 1.5f : 1.0f) * throw_mul *
+                                                       fm_minf(100.0f * lay_a[VY_CHORD] / (float)par[P_TVARY], 3.0f), 0.6f);
+            float vel = st == (int)__builtin_ctz(spat) ? 0.9f + 0.1f * frand() : 0.65f + 0.25f * frand();
+            if (dhit(5, st, &vel)) {            /* (lane 5: Chance 0 the lane silent, the unaccented quieter) */
+                if (!(mutes & EN_M_CHORD))
+                    stab_fire(vel, thr || (perf & EN_PF_THROW) || (fxm >> EN_FX_THROW & 1u) || song_thr);
+                en_stab_v[st] = (uint8_t)(fm_minf(vel, 1.0f) * 255.0f);   /* (the chord's page: as struck) */
+                if (en_stab_thrown)
+                    en_stab_thr |= (uint16_t)(1u << st);
+                en_stab_t60 = st_t60;
+            }
+        }
     }
     noise_step((int)(sixteenth & 31u));         /* (the noise's groove: two bars) */
     for (d = 0; d < EN_NDRUM; d++)
