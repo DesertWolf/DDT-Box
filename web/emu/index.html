@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Emulator · DUB-1</title>
-<meta name="description" content="DUB-1, a generative dub techno firmware for the M-VAVE FM-1, in your browser: the same code the FM-1 runs.">
+<title>Emulator · HABOOB</title>
+<meta name="description" content="HABOOB, a deep dub techno groovebox by DesertWolf for the M-VAVE FM-1, in your browser: the same code the FM-1 runs.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
@@ -89,9 +89,9 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
 <body>
 <main>
 <header>
-  <h1><a href="../" style="color:inherit;text-decoration:none">DUB-1</a></h1>
-  <p>dub techno for the FM-1, in the browser: the same code the FM-1 runs</p>
-  <nav aria-label="DUB-1"><a href="../emu/" aria-current="page">Emulator</a><a href="../install/">Install</a><a href="../sets/">Sets</a><a href="../manual/">Manual</a><a href="https://github.com/sbegueria/fm1-dub">Source</a></nav>
+  <h1><a href="../" style="color:inherit;text-decoration:none">HABOOB</a></h1>
+  <p>deep dub techno for the FM-1, by DesertWolf, in the browser: the same code the FM-1 runs</p>
+  <nav aria-label="HABOOB"><a href="../emu/" aria-current="page">Emulator</a><a href="../install/">Install</a><a href="../sets/">Sets</a><a href="../manual/">Manual</a><a href="https://github.com/sbegueria/fm1-dub">Source</a></nav>
 </header>
 
 <h2 class="sr" id="h-device">The FM-1</h2>
@@ -153,7 +153,7 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
     <label id="set-pickl" hidden>From the backup <select id="set-pick"></select></label>
     <button id="set-load" type="button" disabled>Load into the pieces</button>
   </div>
-  <p class="note">A ready-made set (made from DUB-1's videos, or The Pieces: DUB-1's own eight, as a new FM-1 has them), or one from the <a href="../sets/">Sets page</a> (or one of a backup's), loaded here as the FM-1 loads one:
+  <p class="note">A ready-made set (made from HABOOB's videos, or The Pieces: HABOOB's own eight, as a new FM-1 has them), or one from the <a href="../sets/">Sets page</a> (or one of a backup's), loaded here as the FM-1 loads one:
     its pieces into pieces 1 onwards (a set of five: 1 to 5, the rest as they were), its Mode and Transition, the
     first of them playing. Hear it here before you send it. Switch on first; PLAY starts the song.</p>
 </section>
@@ -264,7 +264,7 @@ kbd { font: 600 .85em ui-monospace, Menlo, monospace; background: var(--card); b
   <div>
     <h2>Saving</h2>
     <p>Saving (GLO held) keeps your scale and sound in this browser, as the FM-1 keeps them in its memory. Factory reset forgets them.
-      It is the firmware, not a recording: what you hear is DUB-1 running, at the FM-1's 44.1 kHz.
+      It is the firmware, not a recording: what you hear is HABOOB running, at the FM-1's 44.1 kHz.
       The idea of running FM-1 firmware in the browser comes from <a href="https://www.groove-os.com/">Groove OS</a>'s emulator.</p>
   </div>
 </section>
@@ -872,7 +872,7 @@ async function setLoad() {                      /* the set chosen into the piece
   node.port.postMessage({ type: "setload", bytes: bytes.slice().buffer });
   const rc = await done;
   status.textContent = rc >= 0 ? `Set loaded into the pieces${c.info.name ? ": " + c.info.name : ""}.` :
-    `Not loaded: not a set this DUB-1 takes (${rc}).`;
+    `Not loaded: not a set this HABOOB takes (${rc}).`;
   setShow();
 }
 $("set-load").addEventListener("click", setLoad);
@@ -945,7 +945,7 @@ async function switchOn() {
           drawLights(m.buttons, m.keys);
           window.ambLast = m;
           if (m.said) heard(m.said);
-          if (m.load !== undefined) cpu.textContent = `DUB-1 uses ${m.load}% of this computer's time`;
+          if (m.load !== undefined) cpu.textContent = `HABOOB uses ${m.load}% of this computer's time`;
           if (m.store) saveStore(m.store);
         } else if (m.type === "setloaded" && setDone) {
           setDone(m.rc);
@@ -978,7 +978,7 @@ $("mute").addEventListener("click", () => {
   const on = $("mute").getAttribute("aria-pressed") !== "true";
   $("mute").setAttribute("aria-pressed", on ? "true" : "false");
   if (out) out.gain.setTargetAtTime(on ? 0 : 1, out.context.currentTime, 0.01);
-  status.textContent = on ? "Muted: DUB-1 goes on playing, silently." : "Sound on.";
+  status.textContent = on ? "Muted: HABOOB goes on playing, silently." : "Sound on.";
 });
 $("reset").addEventListener("click", () => {
   if ($("reset").dataset.armed) {
