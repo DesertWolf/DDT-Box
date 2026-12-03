@@ -392,7 +392,47 @@ Known behavior:
 - While live, a white playhead line marks current position.
 - Endless can show the same structure dimmed as the song it would be.
 
-Pending: exact full `draw_song_lane()` body and exact intro/outro rectangles.
+`draw_song_lane()`:
+
+- Used when `ui.view == V_SONG`; `draw_lanes()` first calls `draw_lmeters()`, then this returns immediately for Song page.
+- Part map: `PART[LN_ROWS] = {0, 1, 2, 3, 4, 4, 5}`.
+- `kind = proj.par[P_SKIND] != 0`, `on = proj.par[P_SMODE] != 0`.
+- `live = en_song_ph != EN_SG_OFF && en_song_be > 0u`.
+- If live, song lengths come from engine fields:
+  - `b0 = en_song_b0`
+  - `bo = en_song_bo`
+  - `be = en_song_be`
+- If not live, lengths are predicted from parameters:
+  - `b0 = 8.0f * proj.par[P_SINTRO]`
+  - `bo = b0 + 8.0f * proj.par[P_SMAIN]`
+  - `be = bo + 8.0f * proj.par[P_SOUTRO]`
+- Song width: `w = 232 - LN_X0`.
+- Bar-to-pixel scale: `k = w / max(be, 1.0f)`.
+- Bar-to-pixel macro: `SGX(b) = LN_X0 + (int32_t)(b * k + 0.5f)`.
+- Section overview band is drawn at `y = LN_Y0 - 7`, height `3`:
+  - intro band: `SGX(0)` to `SGX(b0)`, color `mix(K_BG, K_ACC, on ? 10 : 5)`
+  - main band: `SGX(b0)` to `SGX(bo)`, color `mix(K_BG, K_LINE, on ? 14 : 8)`
+  - outro band: `SGX(bo)` to `SGX(be)`, color `mix(K_BG, K_ACC, on ? 10 : 5)`
+- Each part row:
+  - `r` runs `0..LN_ROWS-1`
+  - `pt = PART[r]`
+  - row y: `LN_Y0 + r * LN_ROW`
+  - part comes in at: `in = en_song_in(kind, pt) * b0`
+  - part leaves at: `out = bo + en_song_out(pt) * (be - bo)`
+  - row color: `ln_col(r)`
+  - fade-in x: `x1 = SGX(in)`
+  - main x: `x2 = SGX(min(in + 3.0f, bo))`
+  - fade-out x: `x3 = SGX(out)`
+  - tail x: `x4 = SGX(min(out + 0.2f * (be - bo), be))`
+- Row rectangles:
+  - fading in: `cv_rect(x1, y + 1, x2 - x1, LN_H - 2, mix(K_BG, c, on ? 7 : 4))`
+  - fully in: `cv_rect(x2, y, x3 - x2, LN_H, mix(K_BG, c, on ? 13 : 6))`
+  - leaving: `cv_rect(x3, y + 1, x4 - x3, LN_H - 2, mix(K_BG, c, on ? 7 : 4))`
+- While live, the current song position is a one-pixel vertical playhead:
+  - `at = min(en_bars / 16.0f, be)`
+  - `cv_rect(SGX(at), LN_Y0 - 9, 1, LN_ROWS * LN_ROW + 9, en_song_ph == EN_SG_END ? K_DIM : K_TEXT)`
+
+Pending: exact `ln_col()` colors used by `draw_song_lane()`.
 
 ## Normal lane area
 
@@ -630,7 +670,7 @@ Initial commit intentionally leaves these pending, to be appended one at a time:
 
 - exact `wave_ring()` geometry used by `draw_ripples()`
 - exact `SONG_HUE` color table used by `draw_tape()`
-- `draw_song`
+- exact `ln_col()` colors used by `draw_song_lane()`
 - `draw_slots`
 - exact `draw_header()`
 - exact `draw_knobs()`
