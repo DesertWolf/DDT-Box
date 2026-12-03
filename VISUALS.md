@@ -762,3 +762,19 @@ Initial commit intentionally leaves these pending, to be appended one at a time:
 - exact `draw_ask()` / `draw_out()`
 - exact `draw_walk()`
 - exact `SC_*` and `SP_*` values
+
+## Dust wall (haboob)
+
+The HABOOB picture's floor: a band of blown sand along the bottom of the ripple picture, drawn by `draw_dust_wall()` under `#if HABOOB_DUST` (`ui.c:3517-3612`), first in the picture branch after `cv_clip(0, PIC_Y1)` (`ui.c:6042-6044`) so the specks, puffs, orbits and chord name all lie over it. Not drawn on the FM / chord-filter / LFO pages or the scope / spectrum / tape screens, and those pages' signatures do not take it either (`ui.c:6004-6014`).
+
+Known behavior:
+
+- Full height `WALL_H 14` px above `PIC_Y1 90`; the band's bottom row is the picture's last drawn row (`PIC_Y1 - 1` = coord 89, screen row 113), two rows above `LN_Y0 94`.
+- Top edge (`wall_col`, `ui.c:3553`): lattice `WALL_LATT 9` smoothstepped between `wall_hash` cells, plus a ragged `WALL_RAG 3` px step; amplitude clamped `0.714 .. 1.00` (dunes `10 .. 14` px); heights from hashes of the column's own place, never `frand()`.
+- Drift: the lattice index is `x - now * WALL_WIND / 1000`, `WALL_WIND 8` px a second, while playing; no drift stopped.
+- Breath: height `* (1 - WALL_FLOOR * min(en_duck, 1))`, `WALL_FLOOR 0.70` (30 % left at a full duck); `en_duck` is read from the engine once a frame and never written here. Stopped: flat `WALL_SETTLE 3` px.
+- Color: `mix(K_BG, K_NOISE, step)` with `WALL_BODY 3` for the body and `WALL_CREST 6` for a lit crest band (2 px on a run of 5 px or more, else 1), unchanged by the duck; settled and stopped they are dimmed by `WALL_DIM 7` of the 16 steps. Measured: body `(49, 44, 32)`, crest `(82, 76, 57)`, settled `(24, 24, 16)` and `(32, 36, 24)`.
+- Runs: columns of the same height merge (`WALL_RUNS 120` a frame, two `cv_rect` each: 240 rects at most), the run drawn at its shallowest column; measured over all 50 scenarios: 59 300 frames with the wall, at most 17 runs (34 rects), 9 typical.
+- Signature: `draw_main` hashes the duck in 17 steps and the drift in whole px for the pages that draw this picture, so the wall moves without extra full redraws (`first.amb`: 1074 blits with the wall, 1083 with `HABOOB_DUST 0`).
+- Host probe: `duckshot FILE THRESH` / `duckflat FILE THRESH` shoot the wall at a duck crossing a frame after it, and report the wall's px there (`host/amb_host.c:666-721`); `expect duck` reads `en_duck` x100.
+- `HABOOB_DUST 0`: no wall, no drawing, no signature terms, and the probe reports `the wall 0 .. 0 px`.
