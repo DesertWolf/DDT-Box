@@ -1,0 +1,8 @@
+# (look) HABOOB's boot/launch screen: the splash played out and screenshotted (frames of UI_SPLASH_N).
+# The name struck with its echo repeats, then DESERTWOLF under it and the version line. Shot only, no expects.
+splash 8
+shot boot_name.png
+splash 22
+shot boot_desertwolf.png
+splash 25
+shot boot.png

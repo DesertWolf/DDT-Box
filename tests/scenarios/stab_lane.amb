@@ -4,6 +4,7 @@
 # save so the reload shows it came back. (host-only probes: host/amb_host.c; NOTES.)
 listen
 wait 3000
+shot stab_home.png
 expect playing 1
 expect par172 100
 tap SEQ
@@ -14,6 +15,7 @@ wait 500
 expect view 16
 spin K1 5
 wait 300
+shot stab_pattern.png
 said Lane Stab
 spin K4 1
 wait 300
