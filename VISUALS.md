@@ -212,7 +212,33 @@ Echo repeat helper uses `en_echo_ms`, `en_echo_pk`, `EPK_N`, thresholds `0.004f`
 
 Ripple layers include chord, pings, bass, drums.
 
-Pending: exact `draw_ripples()` body.
+`draw_ripples(uint32_t now)`:
+
+- Layer colors: `LC[4] = {K_PAD, K_BELL, K_BASS, K_PULSE}`.
+- Repeat spacing: `ms = en_echo_ms > 20.0f ? en_echo_ms : 400.0f`.
+- Draws all `RIP_N` ripples, returning `1` if any ripple still lives.
+- Each active ripple uses state fields: `on`, `t0`, `w[RIP_W]`, `nk`, `a[k]`, `lay`, `thr`, `done`.
+- Ripple weights are normalized from byte range: `rip[i].w[j] * (1.0f / 127.0f)`.
+- For each echo repeat `k`:
+  - `age = now - rip[i].t0`
+  - repeat time `t = age - k * ms`
+  - radius `r = 5.0f + t * RIP_V`
+  - alpha `rip[i].a[k] * (1.0f - r / RIP_R)`
+- Before each repeat, the 64-step ripple shape is smoothed once per passed repeat:
+  `tmp[j] = 0.25f * (w[(j + RIP_W - 1) % RIP_W] + 2.0f * w[j] + w[(j + 1) % RIP_W])`.
+- Skips repeats before birth (`t < 0`), expired radius (`r >= RIP_R`), or too faint (`a < 0.05f`).
+- Color choice:
+  - frozen chord/early layer: `K_FROST`
+  - thrown stab: `K_ACC`
+  - otherwise layer color `LC[rip[i].lay & 3]`
+  - color mixed from `K_BG` with alpha `q16(a * 2.0f)`
+- Draws each ripple as two concentric `wave_ring()` rings at `r` and `r + 1.0f`.
+- Thrown ripples add a third ring at `r + 2.0f`.
+- Each ring amplitude argument is `4.0f * rip[i].a[k]`.
+- If a ripple is done, has no visible repeats, and is older than `200 ms`, it turns off.
+- `rip_src` chooses whether ripples come from the whole song or a specific layer: `-1` whole, `-2` unset/other, otherwise a layer.
+
+Pending: exact `wave_ring()` geometry helper called by `draw_ripples()`.
 
 ## Specks
 
@@ -545,7 +571,7 @@ Known engine exports possibly unused by `ui.c`, pending verification: `en_hat_v`
 
 Initial commit intentionally leaves these pending, to be appended one at a time:
 
-- `draw_ripples`
+- exact `wave_ring()` geometry used by `draw_ripples()`
 - `draw_tape`
 - `draw_song`
 - `draw_slots`
