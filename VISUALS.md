@@ -594,9 +594,10 @@ Known behavior:
 - Pattern colors: `{K_PULSE, K_TEXT, K_DIM, K_RIM, K_CLAP, K_PAD}`.
 - Lane labels: `KICK`, `SHKR`, `OPEN`, `RIM`, `CLAP`, `STAB`.
 - Step x positions: `x = 38 + i * 12`.
-- Lane y positions roughly based on `17 + l * 17`.
-- Selected lane panel: `cv_round(2, y - 2, 236, 17, 4, mix(K_BG, K_PANEL, 10))`.
-- Playing column: `cv_round(37 + pos * 12, 15, 11, 102, 2, K_PANEL)`.
+- Lane y positions: `y = PAT_Y0 + l * PAT_ROW` = `17 + l * 15`.
+- Selected lane panel: `cv_round(2, y - 1, 236, PAT_LIT, 4, mix(K_BG, K_PANEL, 10))` = `cv_round(2, y - 1, 236, 15, 4, mix(K_BG, K_PANEL, 10))`.
+- Playing column: `cv_round(37 + pos * 12, PAT_Y0 - 1, 11, PAT_ROW * (EN_NPLANE - 1) + PAT_LIT, 2, K_PANEL)` = `cv_round(37 + pos * 12, 16, 11, 90, 2, K_PANEL)`.
+- Hint under the six lanes: `text_c(120, PAT_HINT, &FONT_XS, "WHITE: STEPS   BLACK + WHITE: ACCENT", K_DIM)` at `y = 118`.
 - Accented steps are taller/higher.
 - Low-probability steps can be drawn as ring outlines rather than filled blocks.
 - Title is drawn in the shifted main header area (`MAIN_SHIFT`).

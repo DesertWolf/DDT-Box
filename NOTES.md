@@ -232,3 +232,9 @@ build/host/amb_host tests/scenarios/look_boot.amb  build/scenarios/look-boot    
 ```
 
 The `shot` lines that capture the home and Pattern pages were added to `pattern.amb` and `stab_lane.amb`, and `tests/scenarios/look_boot.amb` (splash frames + shots, no assertions) was added for the boot screen. No scenario expectation had to be relaxed for the new name or colours: `tests/scenarios/pattern.amb` (→ `build/scenarios/look-pattern`) and `tests/scenarios/stab_lane.amb` (→ `build/scenarios/look-stab`) both pass unchanged, as does the whole scenario set; `./build.sh` succeeds and the package identity is still FM-1_800.
+
+### Pattern spacing and emulator colours (look spacing)
+
+- The earlier "six rows still 17 px apart" note is superseded by `d4420fc`: `draw_pattern` now uses `PAT_Y0 17`, `PAT_ROW 15`, `PAT_LIT 15`, `PAT_HINT 118`, with the selected-lane panel `cv_round(2, y - 1, 236, 15, 4, mix(K_BG, K_PANEL, 10))` and the playhead `cv_round(37 + pos * 12, 16, 11, 90, 2, K_PANEL)` (`firmware/src/app/ui.c:5023-5060`). Regenerated shots: `build/scenarios/look-spacing/stab_pattern.png` and `build/scenarios/look-spacing/pattern.png`; `tests/scenarios/stab_lane.amb` and `tests/scenarios/pattern.amb` pass without changed expectations.
+- The browser emulator was restyled in `web/emu/index.html` with CSS variables and SVG overrides only: warm brown page/cards, sand links/nav, DesertWolf gold active/lit/hover states, warm device trays/buttons/keys/knobs/labels; no JS logic, page structure, emulator build flow, or device geometry constants were changed. `source ~/emsdk/emsdk_env.sh && sh web/emu/build.sh` succeeds and writes `build/emu/`.
+- Verification: `sh build.sh` succeeds (`amb.bin` 321668 B, loader `ota.bin` 6819 B, `amb.fwsc` 609975 B); the scenario suite has no new reds, only the previously recorded unrelated `amb`, `dub1-set`, `dub1-sets`, `cue-editor`, and `make-set` fixture/tool failures.
