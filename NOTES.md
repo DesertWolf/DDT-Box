@@ -188,3 +188,47 @@ WSL forwards localhost, so open in a browser (Chrome or Edge, for Web MIDI):
 - http://localhost:8000/  (serves `index.html` at the root)
 
 That page is the FM-1 panel in the browser: click the buttons, turn the knobs, hear it live - the way to try the STAB lane (Pattern page's sixth lane) without a device.
+
+## Haboob look
+
+The first visual rebrand of this DUB-1 fork as HABOOB, a deep dub techno groovebox by DesertWolf. Look only: no engine, behaviour, save-format or file-format changes. The README lineage line, the licence and every credit stay as they are. The firmware identity the installers check stays DUB-1: `ANN_NAME` (`firmware/src/main.c:127`, `host/amb_host.c:380`), the set-protocol HELLO version (`setwire.c:406`), `PROJ_MAGIC` "DUB1", the container magics, USB names/descriptors and everything in `tools/` are untouched.
+
+### What changed
+
+- Name on the FM-1 screen (displayed strings only): the splash name (`ui.c` splash: the struck word, the echo repeats, the version line), the crash and safe-mode screens (`main_fm1.c`: "HABOOB CRASH", "HABOOB SAFE MODE", "STARTING HABOOB..."), and a set-load outcome line ("made by a newer HABOOB"). The boot screen now shows HABOOB with a small DESERTWOLF line under it, in the existing fonts (splash frame 20+ draws DESERTWOLF, frame 22+ the version).
+- Palette: the screen's colour macros at `firmware/src/app/ui.c:403-423` were retuned to a dust-storm palette. Every drawn element, tint (`K_*_T`), mix and the animated visuals (ripples, scope, spectrum, tape, lanes, meters) recolour with it; the meter peak/clip reds at `ui.c:3871,3874` and the clip "!" badge at `ui.c:3235` were retuned too. Their behaviour is unchanged.
+
+| macro | role | new colour |
+|---|---|---|
+| K_BG | background | deep warm brown-black #16110c |
+| K_PANEL / K_LINE | panel / rule | dark umber |
+| K_TEXT | text | warm sand #e8d9bd |
+| K_DIM | dim text | muted khaki |
+| K_ACC | accent | DesertWolf gold #c9a96e |
+| K_PAD (+_T) | chord, scale | dusty sage |
+| K_BELL (+_T) | pings | dusty teal-sage |
+| K_BASS (+_T) | bass | ochre |
+| K_PULSE (+_T) | kick, drums, warnings | amber |
+| K_RIM (+_T) | rim | terracotta |
+| K_CLAP (+_T) | clap | mustard |
+| K_NOISE | noise | warm sand |
+| K_FROST (+_T) | dub hold, errors | rust |
+
+- Browser emulator (`web/emu/index.html`): page title (`Emulator · HABOOB`), the page heading and tagline (HABOOB, deep dub techno ... by DesertWolf), the nav label, the meta description and the on-page status/CPU/load messages now read HABOOB. The install, sets and manual pages and their installers keep their DUB-1 identity.
+
+### Screenshots (written by build/host/amb_host; `build/` is not committed)
+
+- Boot screen: `build/scenarios/look-boot/boot.png` (the full splash: HABOOB, DESERTWOLF under it, the version). Also `boot_name.png` (the name struck, mid-echo) and `boot_desertwolf.png` (DESERTWOLF and the version arriving).
+- Home page (the Form page, view V_DUB): `build/scenarios/look-pattern/home.png`, and the same page from the other run at `build/scenarios/look-stab/stab_home.png`.
+- Pattern page (the Drums button four times, view 16): `build/scenarios/look-pattern/pattern.png` (the kick lane of the drums' five), and `build/scenarios/look-stab/stab_pattern.png` with the Stab lane selected.
+
+Regenerate with:
+
+```
+sh host/build_host.sh
+build/host/amb_host tests/scenarios/pattern.amb    build/scenarios/look-pattern   # home.png, pattern.png
+build/host/amb_host tests/scenarios/stab_lane.amb  build/scenarios/look-stab      # stab_home.png, stab_pattern.png
+build/host/amb_host tests/scenarios/look_boot.amb  build/scenarios/look-boot      # boot.png, boot_name.png, boot_desertwolf.png
+```
+
+The `shot` lines that capture the home and Pattern pages were added to `pattern.amb` and `stab_lane.amb`, and `tests/scenarios/look_boot.amb` (splash frames + shots, no assertions) was added for the boot screen. No scenario expectation had to be relaxed for the new name or colours: `tests/scenarios/pattern.amb` (→ `build/scenarios/look-pattern`) and `tests/scenarios/stab_lane.amb` (→ `build/scenarios/look-stab`) both pass unchanged, as does the whole scenario set; `./build.sh` succeeds and the package identity is still FM-1_800.
