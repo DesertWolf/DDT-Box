@@ -313,7 +313,64 @@ Known tape concept:
 - Play head is lit by returning echo.
 - Tape clock/tempo display and song winding are part of the tape visual.
 
-Pending: exact `draw_tape()` body, constants, and reel/head geometry.
+`draw_tape(uint32_t now)`:
+
+- Reel centers: `lx = 42`, `rx = 198`, `cy = 48`.
+- Animation step is clamped: `dt = now - t_last`, max `100 ms`.
+- `bars = en_bars * 1/16`.
+- Song progress `q`:
+  - if in a song section with `en_song_be`, `q = min(bars / en_song_be, 1.0f)`
+  - otherwise cycles with `((uint32_t)bars % 256u) * 1/128`
+- Tape travel `p` is triangular: `p = q <= 1.0f ? q : 2.0f - q`.
+- Reel radii:
+  - left reel: `rl = 9 + (int)(19.0f * (1.0f - p) + 0.5f)`
+  - right reel: `rr = 9 + (int)(19.0f * p + 0.5f)`
+  - so radii vary between about `9` and `28`
+- Tape motion speed:
+  - `v = en_playing && !en_frozen ? 0.03f * proj.par[P_TEMPO] * (1/122.0f) : 0.0f`
+- Tape hue:
+  - intro/main/outro use `SONG_HUE[part]` mixed from `K_BG`, main at strength `7`, intro/outro at `9`
+  - outside a song uses brown tape: `mix(K_BG, RGB(132, 92, 60), 9)`
+- Record head level color:
+  - `lvl = mix(K_LINE, K_ACC, q16((mt.db[EN_MT_MASTER] + 36.0f) * (1/36.0f)))`
+- Play head returning-echo color:
+  - `ec = mix(K_LINE, K_PAD, q16(min(epk previous peak * 4.0f, 1.0f)))`
+- Reel angles `al`, `ar` accumulate with `v * dt / radius`, so the smaller reel spins faster.
+- Tape path:
+  - left side: `line(lx, cy + rl, 84, 86, tape)` and adjacent `line(lx + 1, cy + rl, 85, 86, tape)`
+  - deck run: `cv_rect(84, 86, 73, 2, tape)`
+  - right side: `line(rx, cy + rr, 156, 86, tape)` and adjacent `line(rx - 1, cy + rr, 155, 86, tape)`
+- `tp_reel()` exact geometry:
+  - draws wound tape as a filled disc, row at a time, using half-width `sqrt(r*r - dy*dy)`
+  - draws tape layers as circles from `r - 4` down to `> 8`, step `-5`, color `mix(K_BG, tape, 11)`
+  - flange: `circle(cx, cy, 30, K_LINE)`
+  - three spokes at angles `ang + j * 2.0943951f`, from radius `7` to `29`, color `K_LINE`
+  - spokes turn anticlockwise because `s = -fm_sinf(a)`
+  - hub: `cv_disc(cx, cy, 6, K_PANEL)`, then `cv_disc(cx, cy, 2, K_DIM)`
+- Heads:
+  - erase head unlit: `cv_rect(96, 88, 10, 5, K_DIM)`
+  - record head lit by master level: `cv_rect(115, 88, 10, 5, lvl)`
+  - play head lit by returning echo: `cv_rect(134, 88, 10, 5, ec)`
+- Counter layout constants:
+  - left x: `TX_L = 95`
+  - right x: `TX_R = 144`
+  - label row: `TY_LBL = 20`
+  - value row: `TY_VAL = 39`
+  - sub row: `TY_SUB = 65`
+- Left counter:
+  - label is `INTRO`, `MAIN`, `OUTRO`, `END`, or `ENDLESS`, using `FONT_XS`, color `K_DIM`
+  - for a song section, value is bars left to that section's end:
+    - intro end: `en_song_b0`
+    - main end: `en_song_bo`
+    - outro end: `en_song_be`
+  - bars value: `(end > en_bars / 16u ? end - en_bars / 16u : 0u)`, `FONT_M`, color `K_TEXT` when playing else `K_DIM`
+  - sub label: `BAR` for one bar, else `BARS`
+- Right counter:
+  - label: `TIME`, `FONT_XS`, `K_DIM`
+  - value: minutes and seconds from `tp_shown`, `FONT_M`, color `K_TEXT` when playing else `K_DIM`
+  - song total subline when in a song and tempo exists:
+    - `tot = en_song_be * 240 / proj.par[P_TEMPO]`
+    - shown as `OF M:SS`, `FONT_XS`, `K_DIM`
 
 ## Song lane
 
@@ -572,7 +629,7 @@ Known engine exports possibly unused by `ui.c`, pending verification: `en_hat_v`
 Initial commit intentionally leaves these pending, to be appended one at a time:
 
 - exact `wave_ring()` geometry used by `draw_ripples()`
-- `draw_tape`
+- exact `SONG_HUE` color table used by `draw_tape()`
 - `draw_song`
 - `draw_slots`
 - exact `draw_header()`
