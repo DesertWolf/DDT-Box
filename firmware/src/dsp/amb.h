@@ -369,6 +369,8 @@ extern volatile uint8_t en_stab_thrown;        /* the last one was thrown */
 extern volatile float en_echo_ms, en_echo_g;   /* the echo's time; the level a repeat keeps of the last (1: held) */
 extern volatile float en_echo_in;              /* how much of the stab goes into the echo, 0..1 */
 extern volatile float en_duck;                 /* the ducking now, 0 .. 1 (full depth) */
+extern volatile float en_rev;                  /* the plate's output as the screen has it, 0 .. 1 (its level, eased:
+                                                * what a long reverb tail leaves shimmering in the air) */
 /* the output, for the screen's scope and spectrum: the last 256 samples (mono, a mean of each eight), and the
  * last 512 (mono, a mean of each two: 22 kHz), each with where the next goes */
 #define EN_SCOPE_N 256
