@@ -3514,6 +3514,103 @@ static int dust_puff(int i, int k, int n, float r, float t, const float *w, floa
     return drawn;
 }
 
+#if HABOOB_DUST
+/* the dust wall: the storm's floor - a band of blown sand along the bottom of the picture, just above the lanes,
+ * behind the grains and the chord's name. Its top edge is the rolling dunes: a smooth hash lattice (nine px wide)
+ * with a ragged three px one over it, clamped ten .. fourteen tall, drifting right with the wind as the grains blow
+ * (eight px a second) - all of it from hashes of the column's own place, never frand(), so it never flickers.
+ * It breathes with the kick duck (the engine's own en_duck, 0 .. 1, one read a chunk: amb.c's duck envelope as it
+ * pumps): the wall's whole height is full * (1 - 0.7 * en_duck), so it dips at each strike and swells back over the
+ * release. Colour: dim dusty brown fading upward - K_BG toward the noise's warm sand, one tone for the body (three
+ * steps of 16) and a paler one for its lit crest band (six), the same open or ducked so the wall never vanishes in a
+ * dip and always stays under the grains' and puffs' own tones: a background layer whose edge does the breathing.
+ * Columns of the same height merge into runs, each run one body rect and one crest rect: 240 cv_rect a frame at
+ * most (WALL_RUNS of them). While stopped it settles flat and dim, no drift; HABOOB_DUST 0: no wall at all */
+#define WALL_W 240                               /* (the main canvas's width: the wall runs the whole of it) */
+#define WALL_H 14                                /* its full height, px, above PIC_Y1 */
+#define WALL_FLOOR 0.70f                         /* the height left when a kick has the duck fully down (1 - 0.70) */
+#define WALL_LATT 9                              /* the dunes' lattice, px: their rolling wavelength */
+#define WALL_RAG 3                               /* the ragged bit of the edge: three px, sharp steps */
+#define WALL_WIND 8                              /* px a second the whole storm drifts right, as the grains blow */
+#define WALL_RUNS 120                            /* merged runs a frame, two rects each: 240 cv_rect at most */
+#define WALL_BODY 3                              /* the body's mix step (of 16, K_BG toward the sand): dim dusty brown */
+#define WALL_CREST 6                             /* ... and its lit crest's: paler sand, so the edge reads upward */
+#define WALL_SETTLE 3                            /* stopped: the settled band, flat along the bottom */
+#define WALL_DIM 7                               /* stopped: its tones down to seven of those sixteen steps */
+
+static uint32_t wall_hash(uint32_t x)            /* one column's own: the same every frame, no two alike */
+{
+    return dust_hash(x * 2246822519u + 0x9E3779B9u);
+}
+static int wall_cell(int i, int latt)            /* i's lattice cell, floored (the drift runs back left of nought) */
+{
+    int a = i / latt;
+    return i < a * latt ? a - 1 : a;
+}
+/* column x's height in px: the dune lattice smoothed (smoothstep, so the storm rolls) with the ragged one over it,
+ * its amplitude clamped 0.714 .. 1.00 - ten px the shortest dune, fourteen the tallest - and the whole wall scaled
+ * by the breath br (1.0 open .. 0.30 ducked flat) */
+static int wall_col(int x, int sh, float br)
+{
+    const int i = x - sh;
+    const int a = wall_cell(i, WALL_LATT);
+    float u = (float)(i - a * WALL_LATT) * (1.0f / WALL_LATT), n1, n2, rag, amp;
+    n1 = (float)(wall_hash((uint32_t)a) & 255u);
+    n2 = (float)(wall_hash((uint32_t)(a + 1)) & 255u);
+    rag = (float)(wall_hash((uint32_t)(wall_cell(i, WALL_RAG) * 3u + 0x51ED2701u)) & 15u) * (1.0f / 15.0f);
+    u = u * u * (3.0f - 2.0f * u);
+    amp = 0.70f + 0.30f * (n1 + (n2 - n1) * u) * (1.0f / 255.0f) + (rag - 0.5f) * 0.12f;
+    if (amp > 1.0f)
+        amp = 1.0f;
+    else if (amp < 0.714f)
+        amp = 0.714f;
+    return (int)(WALL_H * amp * br + 0.5f);
+}
+static void draw_dust_wall(uint32_t now)
+{
+    const int sh = en_playing ? (int)((now * WALL_WIND) / 1000u) : 0;   /* (the drift, whole px: what the picture's
+                                                 * own signature sees, so it redraws as the storm moves) */
+    const float br = en_playing ? 1.0f - WALL_FLOOR * fm_minf(en_duck, 1.0f) : 0.0f;   /* 1.0 open .. 0.30 flat out */
+    const int dim = en_playing ? 16 : WALL_DIM;                  /* (stopped: the settled band's dimmer tones) */
+    int hs[WALL_W], tol = 1, x0, x, r;
+    for (x = 0; x < WALL_W; x++)
+        hs[x] = en_playing ? wall_col(x, sh, br) : WALL_SETTLE;   /* (stopped: the whole band flat and low) */
+    for (; tol < 4; tol++) {                     /* (merge with as soft an edge as it takes to stay in the budget) */
+        int base = hs[0];
+        r = 1;
+        for (x = 1; x < WALL_W; x++) {
+            if (hs[x] < base)
+                base = hs[x];                    /* (the shallower column rules the run: none is ever drawn over) */
+            else if (hs[x] - base > tol)
+                r++, base = hs[x];
+        }
+        if (r <= WALL_RUNS)
+            break;
+    }
+    for (x0 = 0; x0 < WALL_W; x0 = x) {          /* each run: its body, and its lit crest band over that */
+        int x1 = x0 + 1, h, base = hs[x0], cr, b, c;
+        while (x1 < WALL_W) {                    /* (the very walk that counted the runs, so the budget holds: at
+                                                  * most WALL_RUNS of them, and none drawn over a shallower column) */
+            if (hs[x1] < base)
+                base = hs[x1];
+            else if (hs[x1] - base > tol)
+                break;
+            x1++;
+        }
+        h = base;                                /* (the run's height: its shallowest column, how the dust lies) */
+        cr = h >= 5 ? 2 : 1;
+        b = WALL_BODY * dim / 16;                              /* (the same tones open and ducked: the wall's own, so
+                                                  * it never disappears in a dip - what moves is its height) */
+        c = WALL_CREST * dim / 16;
+        cv_rect(x0, PIC_Y1 - h + cr, x1 - x0, h - cr, mix(K_BG, K_NOISE, b));   /* (two rects to a merged run: at
+                                                  * most one to a column, 240 to the wall: the body down to the
+                                                  * picture's last row, its crest band over the top of it) */
+        cv_rect(x0, PIC_Y1 - h, x1 - x0, cr, mix(K_BG, K_NOISE, c));
+        x = x1;
+    }
+}
+#endif
+
 static int draw_ripples(uint32_t now)           /* 1: something still moves */
 {
     static const uint16_t LC[4] = {K_PAD, K_BELL, K_BASS, K_PULSE};
@@ -5904,6 +6001,17 @@ static void draw_main(void)
                                                   * Destinations) */
     }
     h = hash(h, (uint32_t)card_on(now) | (en_phrase_bar == 7 && en_change_next ? (now / 200u & 1u) << 1 : 0u));
+#if HABOOB_DUST
+    const int wall = !(ui.view >= V_CFM && ui.view <= V_BFM) && ui.view != V_CFILT && !lfo_page(ui.view) &&
+                     proj.screen != SCR_SCOPE && proj.screen != SCR_SPEC && proj.screen != SCR_TAPE;   /* (the dust
+                                                  * wall belongs to the ripples picture: its drift and its breath are
+                                                  * part of what that picture is redrawn for, so it moves without
+                                                  * drawing the whole screen afresh any more often than it must) */
+    if (wall)
+        h = hash(h, (uint32_t)(en_playing ? (int)(fm_minf(en_duck, 1.0f) * 16.0f + 0.5f) : 0) |   /* (the breath: 17
+                                                  * steps of it, 0 .. 16) */
+                    (uint32_t)(en_playing ? ((int)((now * WALL_WIND) / 1000u) & 4095) << 5 : 0));   /* (the drift, whole px) */
+#endif
     if (h == ui.sig[1] && !moving && !oct_ring_on(now) && !card_on(now))
         return;
     ui.sig[1] = h;
@@ -5931,6 +6039,9 @@ static void draw_main(void)
     } else {
         specks_take(now);
         cv_clip(0, PIC_Y1);                      /* (1.4.0: the rings out to the sides, above the lanes) */
+#if HABOOB_DUST
+        draw_dust_wall(now);                     /* (the storm's floor, under everything else in the picture) */
+#endif
         moving = rip_src < 0 || rip_src == 4 ? (uint8_t)draw_specks(now) : 0;   /* (the noise, under the rings: on
                                                   * the whole, and alone on the Noise pages: they follow HOME's screen
                                                   * as the others do, 1.4.0) */

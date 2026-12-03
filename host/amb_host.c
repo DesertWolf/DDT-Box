@@ -663,6 +663,61 @@ static void stab_poll(void)                      /* (each ms of the run) */
         stb_out += (uint32_t)__builtin_popcount(m & ~prog);
     }
 }
+/* (the look) duckshot / duckflat: one picture of the dust wall where the kick has it down (duckshot: the duck up to
+ * THRESH, duckflat: back down to it), armed from the line, fired inside the run a frame after the crossing so the
+ * picture has redrawn with it; the level, and the deepest it went, printed with the moment. `duck` (expect) reads the
+ * engine's own envelope, x100. The host's own probe: the engine untouched */
+static int duck_on, duck_dir, duck_thr, duck_pk, duck_seen, ui_fresh;
+static char duck_f[256];
+static int duck_now(void)
+{
+    float e = en_duck;
+    if (e > 1.0f)
+        e = 1.0f;
+    else if (e < 0.0f)
+        e = 0.0f;
+    return (int)(e * 100.0f + 0.5f);
+}
+#if HABOOB_DUST
+static void duck_wall(int d, int *h0, int *h1)   /* (what the dust wall's height is at this duck: the same arithmetic
+                                                 * draw_dust_wall uses, read column by column) */
+{
+    const int sh = (int)((now_ms * WALL_WIND) / 1000u);
+    const float br = 1.0f - WALL_FLOOR * (float)d * 0.01f;
+    int x;
+    *h0 = *h1 = wall_col(0, sh, br);
+    for (x = 1; x < WALL_W; x++) {
+        const int h = wall_col(x, sh, br);
+        if (h < *h0)
+            *h0 = h;
+        if (h > *h1)
+            *h1 = h;
+    }
+}
+#else
+static void duck_wall(int d, int *h0, int *h1) { (void)d; *h0 = 0, *h1 = 0; }
+#endif
+static void duck_poll(void)                      /* (each ms of the run) */
+{
+    const int d = duck_now();
+    if (!duck_on || !en_playing)
+        return;
+    if (d > duck_pk)
+        duck_pk = d;
+    if (!ui_fresh)
+        return;                                  /* (a shot is a picture: fired a frame after the crossing, so the
+                                                  * canvas shows the breath it is being taken for) */
+    if (duck_dir > 0 ? d < duck_thr : d > duck_thr)
+        duck_seen = 1;                           /* (a crossing, not a level: it has to come from the other side) */
+    else if (duck_seen && (duck_dir > 0 ? d >= duck_thr : d <= duck_thr)) {
+        int h0, h1;
+        duck_wall(d, &h0, &h1);
+        png_write(duck_f);
+        printf("  %s: %s at %u ms (duck %d, deepest %d, the wall %d .. %d px)\n", duck_dir > 0 ? "duckshot" : "duckflat",
+               duck_f, now_ms, d, duck_pk, h0, h1);
+        duck_on = 0;
+    }
+}
 /* (step 7) a scenario's own cues: `cue` lines gathered a piece at a time, `cuesave` puts them into the project as a set
  * would (and saves WORK: they then live in its frame, as on the FM-1) */
 static d1c_cue_t hc_q[NPIECES][CUE_MAX];
@@ -1068,16 +1123,23 @@ static void run_ms(uint32_t ms)
                 fprintf(tlog, " %.4f", (double)en_fader[f]);
             fprintf(tlog, " %d %d %d %.3f %.1f\n", proj.piece, (int)en_tr_cue, (int)en_playing, (double)en_echo_g, 20.0 * log10((double)en_echo_pk + 1e-9));
         }
+        ui_fresh = 0;                            /* (duckshot / duckflat: 1 only on a ms the picture was drawn on) */
         if (ui_off) {
         } else if (now_ms >= ui_due) {
+            uint32_t s0 = ui.sig[1];              /* (the picture's own signature: draw_main changes it only when it
+                                                  * really redraws the picture, and sends it) */
             ui_due = now_ms + 16;
             ui_frame();
             stems_tick();
+            ui_fresh = ui.sig[1] != s0;          /* (1 only on a ms the picture was redrawn: duckshot / duckflat take
+                                                  * their picture on such a ms, so the canvas shows the breath they are
+                                                  * being taken for) */
         } else {
             ui_input_only();
         }
         crec_poll();                             /* (step 7: cuerec's) */
         stab_poll();                             /* (the STAB lane: stabwatch's) */
+        duck_poll();                             /* (the look: duckshot / duckflat's) */
         if (film && (double)now_ms >= film_due) {
             film_frame();
             film_due += 1000.0 / 30.0;
@@ -1432,6 +1494,8 @@ static int expect(const char *what, const char *val)
     }
     else if (!strcmp(what, "nev"))                /* the noise's events that show, so far */
         got = (int)en_nev_w;
+    else if (!strcmp(what, "duck"))               /* (the look) the kick's duck now, x100: the engine's own envelope */
+        got = duck_now();
     else if (!strcmp(what, "blits")) {           /* the screen's draws since the last ask */
         static uint32_t was;
         got = (int)(blits - was);
@@ -2151,6 +2215,13 @@ int main(int argc, char **argv)
             peak_out = 0.0f;
         else if (!strcmp(cmd, "stabwatch")) {   /* (the STAB lane) the strikes counted from here */
             stb_on = 1, stb_hits = 0, stb_mask = 0, stb_out = 0, stb_seen = 0, stb_bar = 0xFFFFFFFFu >> 4;
+        }
+        else if (!strcmp(cmd, "duckshot") || !strcmp(cmd, "duckflat")) {   /* (the look) a picture where the duck has
+                                                  * the wall down / back up: duckshot FILE THRESH, duckflat FILE THRESH */
+            snprintf(duck_f, sizeof duck_f, "%s/%s", dir, a);
+            duck_thr = b[0] ? atoi(b) : 60;
+            duck_dir = cmd[4] == 's' ? 1 : -1;
+            duck_on = 1, duck_pk = 0, duck_seen = 0;
         }
         else if (!strcmp(cmd, "shot")) {
             snprintf(out, sizeof out, "%s/%s", dir, a);
