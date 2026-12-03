@@ -396,30 +396,31 @@ static const char *const TRANS_HELP[EN_NTRANS] = {"Each song ends; a pause, then
                                                   "Tempos glide; the next pulse under the echo"};
 static const char *const TRANS_OFF = "Only in Set mode";
 
-/* the screen's colours: a dark room, as a dub techno sleeve (grey on black, a cold blue). The chord and
- * the scale in teal, the pings in a paler blue, the bass in brass, the drums in amber; dub hold in red.
- * Each layer has a dark tint for the shapes at rest. */
-#define K_BG RGB(16, 20, 26)
-#define K_PANEL RGB(36, 44, 56)
-#define K_LINE RGB(64, 76, 94)
-#define K_DIM RGB(146, 160, 176)
-#define K_TEXT RGB(222, 228, 232)
-#define K_ACC RGB(92, 196, 204)          /* the accent: the page, the knob being turned, a message's word */
-#define K_BELL RGB(128, 170, 224)
-#define K_BELL_T RGB(54, 76, 112)
-#define K_PAD RGB(84, 200, 186)
-#define K_PAD_T RGB(40, 96, 98)
-#define K_PULSE RGB(236, 150, 84)
-#define K_PULSE_T RGB(106, 72, 50)
-#define K_BASS RGB(204, 180, 112)
-#define K_BASS_T RGB(98, 86, 58)
-#define K_FROST RGB(232, 92, 84)         /* dub hold */
-#define K_FROST_T RGB(128, 56, 52)
-#define K_RIM RGB(214, 124, 176)         /* the rim */
-#define K_RIM_T RGB(108, 58, 86)
-#define K_CLAP RGB(232, 206, 98)         /* the clap */
-#define K_CLAP_T RGB(108, 98, 48)
-#define K_NOISE RGB(186, 174, 156)       /* the noise (its level ring) */
+/* HABOOB's colours: a dust storm at dusk (warm brown-black, umber panels, sand text). The chord and the
+ * scale in dusty sage, the pings in a dusty teal-sage, the bass in ochre, the kick in amber, the rim in
+ * terracotta, the clap in mustard, the noise in warm sand; dub hold and the warnings in rust. The accent is
+ * DesertWolf gold. Each layer has a dark tint for the shapes at rest. */
+#define K_BG RGB(22, 17, 12)
+#define K_PANEL RGB(46, 34, 22)
+#define K_LINE RGB(78, 62, 40)
+#define K_DIM RGB(150, 132, 104)
+#define K_TEXT RGB(232, 217, 189)
+#define K_ACC RGB(201, 169, 110)          /* the accent: the page, the knob being turned, a message's word (DesertWolf gold) */
+#define K_BELL RGB(112, 166, 158)         /* the pings: a dusty teal-sage */
+#define K_BELL_T RGB(46, 84, 80)
+#define K_PAD RGB(150, 168, 118)          /* the chord and the scale: dusty sage */
+#define K_PAD_T RGB(64, 80, 52)
+#define K_PULSE RGB(222, 140, 60)         /* the drums: amber */
+#define K_PULSE_T RGB(100, 58, 28)
+#define K_BASS RGB(180, 120, 60)          /* the bass: ochre */
+#define K_BASS_T RGB(84, 58, 32)
+#define K_FROST RGB(214, 84, 62)          /* dub hold: rust */
+#define K_FROST_T RGB(110, 44, 34)
+#define K_RIM RGB(200, 110, 84)           /* the rim: terracotta */
+#define K_RIM_T RGB(96, 50, 38)
+#define K_CLAP RGB(200, 190, 96)          /* the clap: mustard */
+#define K_CLAP_T RGB(92, 84, 42)
+#define K_NOISE RGB(196, 182, 150)        /* the noise (its level ring): warm sand */
 
 static struct {
     uint8_t view;
@@ -3231,7 +3232,7 @@ static void draw_header(void)
         if (clip) {                              /* (1.4.0, the user's) the master clipping: a red "!", a second; on
                                                   * a red tag of its own, not Setup's grey "!n" (the dropouts) */
             const int32_t cw = text_w(&FONT_B, "!") + 6;
-            cv_round(x - 2 - cw, 5, cw, 18, 4, RGB(236, 64, 56));
+            cv_round(x - 2 - cw, 5, cw, 18, 4, K_FROST);
             cv_text(x - 2 - cw + 3, 6, &FONT_B, "!", K_TEXT);
             x -= cw + 6;
         }
@@ -3867,10 +3868,10 @@ static uint16_t mt_col(int row, int i)           /* a segment's colour, lit */
 {
 #if EN_METER_CLASSIC
     (void)row;
-    return i >= MT_SEG - 2 ? RGB(236, 64, 56) : i >= MT_SEG - 6 ? RGB(236, 210, 80) : RGB(84, 204, 108);
+    return i >= MT_SEG - 2 ? RGB(214, 84, 62) : i >= MT_SEG - 6 ? RGB(214, 176, 96) : RGB(150, 168, 118);
 #else
     static const uint16_t C[EN_NMETER] = {K_PAD, K_BELL, K_BASS, K_PULSE, K_TEXT, K_NOISE, K_TEXT};
-    return i == MT_SEG - 1 ? RGB(236, 64, 56) : i == MT_SEG - 2 ? RGB(248, 196, 56) : C[row];
+    return i == MT_SEG - 1 ? RGB(214, 84, 62) : i == MT_SEG - 2 ? RGB(222, 140, 60) : C[row];
 #endif
 }
 static const char *const MT_TAG[EN_NMETER] = {"CHD", "PNG", "BAS", "KCK", "HAT", "NOI", "MST"};
