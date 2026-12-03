@@ -9,10 +9,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
 <style>
-/* the screen's colours: a dark room, a cold teal (ui.c's K_*); the FM-1 itself stays as it is.
-   --muted and --river-2 read at 4.5:1 or more on the ground and on the cards */
-:root { --ground: #10141a; --ink: #dee4e8; --muted: #9aa8b6; --rule: #2e3846; --accent: #5cc4cc; --river: #2b6e72; --river-2: #5cc4cc;
-        --green-1: #1e4648; --card: #1e252f; --focus: #5cc4cc; color-scheme: dark; }
+/* the screen's colours: a dust storm at dusk (ui.c's K_*), the page's ground brown-black, its text warm sand, its
+   accents DesertWolf gold. --muted and --river-2 read at 4.5:1 or more on the ground and on the cards.
+   --dev_* are the FM-1's own surfaces as this page draws them: the same palette, the device's shapes as they are. */
+:root { --ground: #16110c; --ink: #e8d9bd; --muted: #a89472; --rule: #4e3e28; --accent: #c9a96e; --river: #c9a96e;
+        --river-2: #c9a96e; --green-1: #96a876; --amber: #de8c3c; --card: #2e2216; --focus: #c9a96e; color-scheme: dark;
+        --dev-body: #2b2118; --dev-tray: #211a13; --dev-bezel: #120d08; --dev-btn: #3a2c1c; --dev-edge: #4e3e28;
+        --dev-knob: #1b1510; --dev-keyw: #d9cdb7; --dev-keyb: #3a2c1c; --dev-label: #e8d9bd; }
 body { background: var(--ground); color: var(--ink); margin: 0; padding-inline: 16px; padding-block: 28px 48px;
        font: 400 16px/1.55 "Helvetica Neue", Helvetica, Arial, sans-serif; }
 main { max-width: 1040px; margin: 0 auto; }
@@ -22,6 +25,7 @@ header p { margin: 0; color: var(--muted); }
 header nav { margin-left: auto; display: flex; gap: 1rem; }
 header nav a[aria-current] { text-decoration: none; color: var(--river-2); }
 a { color: var(--ink); text-decoration-color: var(--river-2); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+a:hover { color: var(--river-2); }
 a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* on a phone held upright the FM-1 goes edge to edge, and no narrower than 388 px: its buttons then sit 24 px
@@ -36,31 +40,46 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
 .hit { position: absolute; touch-action: none; cursor: pointer; -webkit-tap-highlight-color: transparent; border-radius: 12px; pointer-events: auto; }
 .hit.knob { cursor: ns-resize; border-radius: 50%; }
 .hit:focus { outline: none; }
-.hit:focus-visible { outline: 3px solid #f28a5a; outline-offset: 2px; }
+.hit:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .device svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.device canvas { position: absolute; left: 31.8%; top: 9.6875%; width: 20%; height: 31.25%; image-rendering: pixelated; background: #000; border-radius: 2px; }
+.device canvas { position: absolute; left: 31.8%; top: 9.6875%; width: 20%; height: 31.25%; image-rendering: pixelated; background: var(--ground); border-radius: 2px; }
 .ctl { cursor: pointer; }
 .ctl.knob { cursor: ns-resize; }
-.btnface { transition: fill .06s; }
-.lit .btnface { fill: #f28a5a; }
-.lit text.btn { fill: #2a140a; }
-.held .btnface, .held .keyface { stroke: #f28a5a; stroke-width: 3; }
-.latched .btnface { stroke: #6fc3ff; stroke-width: 3; }
+/* the FM-1 as this page draws it: the same rects, circles, text, the same places - only their fills and strokes.
+   (The drawing is the script's; the colours are CSS's, so the panel's geometry is untouched.) */
+#panel > rect:first-of-type { fill: var(--dev-body); }                     /* the body: dark umber, not grey */
+#panel > rect:not(:first-of-type) { fill: var(--dev-tray); }              /* its trays: the octaves, the buttons, the keys */
+#panel > rect[rx="26"] { fill: var(--dev-bezel); }                         /* the screen's bezel: the darkest thing on it */
+#panel .ctl.knob > circle:nth-child(1) { fill: var(--dev-tray); }
+#panel .ctl.knob > circle:nth-child(2) { fill: var(--dev-knob); stroke: var(--dev-edge); }
+#panel .ctl.knob > line { stroke: var(--dev-label); }                      /* the knob's index */
+text.btn { fill: var(--dev-label); }
+.btnface { transition: fill .06s; fill: var(--dev-btn); stroke: var(--dev-edge); }
 .keyface { transition: fill .06s; }
-.lit .keyface.white { fill: #f6b48e; }
-.lit .keyface.black { fill: #4cc3b6; }
+.keyface.white { fill: var(--dev-keyw); }                                  /* warm bone */
+.keyface.black { fill: var(--dev-keyb); }                                  /* umber: the black keys read black */
+/* what is lit, in DesertWolf gold with its label dark; a button held: amber; held on (locked): dusty sage */
+.lit .btnface { fill: var(--accent); }
+.lit text.btn { fill: #241a0e; }
+.held .btnface { stroke: var(--amber); stroke-width: 3; }
+.held .keyface.white { stroke: var(--rule); stroke-width: 3; }
+.held .keyface.black { stroke: var(--accent); stroke-width: 3; }
+.latched .btnface { stroke: var(--green-1); stroke-width: 3; }
+.lit .keyface.white { fill: var(--accent); }
+.lit .keyface.black { fill: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .btnface, .keyface { transition: none; } }
-.start { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(10, 11, 13, .55); border-radius: 4.4% / 6.9%; }
+.start { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(20, 14, 9, .62); border-radius: 4.4% / 6.9%; }
 .start button { font: 400 1.2rem "Helvetica Neue", Helvetica, Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; padding: .6em 1.6em;
-                border: 1px solid var(--ink); background: var(--river); color: var(--ink); cursor: pointer; }
-.start button:focus-visible { outline: 3px solid #fdf9e4; outline-offset: 3px; }
+                border: 1px solid var(--ink); background: var(--river); color: var(--ground); cursor: pointer; }
+.start button:focus-visible { outline: 3px solid var(--river-2); outline-offset: 3px; }
 .start[hidden] { display: none; }
 .turn { display: none; margin: 0 0 .8rem; color: var(--muted); font-size: .92rem; }
 @media (orientation: portrait) and (max-width: 700px) { .turn { display: block; } }
 .start button:disabled { opacity: .6; cursor: progress; }
 .bar { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; align-items: center; margin: .9rem 0 0; color: var(--muted); font-size: .92rem; }
 .bar button, .reader button { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--ink); padding: .3em .8em; cursor: pointer; }
-.bar button[aria-pressed="true"] { background: var(--river); }
+.bar button:hover, .reader button:hover { border-color: var(--river-2); color: var(--river-2); }
+.bar button[aria-pressed="true"] { background: var(--river); color: var(--dev-btn); border-color: var(--river); }
 .bar .cpu { font-variant-numeric: tabular-nums; }
 .bar label, .reader label { display: inline-flex; gap: .4rem; align-items: center; color: var(--ink); }
 .reader { margin: 1.2rem 0 0; padding: .8rem 1rem; background: var(--card); border: 1px solid var(--ink); }
