@@ -664,6 +664,71 @@ Known visual/engine fields already observed or mapped:
 
 Known engine exports possibly unused by `ui.c`, pending verification: `en_hat_v`, `en_bass_level`, `en_bass_octn`, `en_arc`.
 
+## Set slots and keyboard
+
+Known routing: `draw_slots()` is called from the main draw path in `draw_main()`, in the slots/set-list context. Exact view condition still pending.
+
+`draw_slots()`:
+
+- Loop mode: `loop = (proj.par[P_PMODE] & EN_PLOOP) != 0`.
+- Slot count for highlighting: `n = loop ? prog_count() : EN_NPROG`.
+- Draws `EN_NPROG` slot rectangles.
+- Slot geometry, two rows of four slots:
+  - `x = 12 + (i & 3) * 55`
+  - `y = 30 + (i >> 2) * 46`
+- Slot states:
+  - `filled = !slot_is_gap(i)`
+  - `now = en_playing && i == en_prog_pos && n`
+  - `sel = i == ui.slot`
+- Selected slot accent panel:
+  - `cv_round(x - 2, y - 2, 54, 38, 5, K_ACC)`
+- Slot panel:
+  - `cv_round(x, y, 50, 34, 4, now ? K_PAD : filled ? K_PANEL : mix(K_BG, K_PANEL, 6))`
+- Slot number label:
+  - digit `'1' + i`
+  - position `x + 3`, `y + 1`
+  - font `FONT_XS`
+  - color `now ? K_BG : K_DIM`
+- Filled slot label:
+  - text from `slot_label(i, nm)`
+  - centered at `x + 25`, `y + 11`
+  - font `FONT_B` if width fits `46`, otherwise `FONT_XS`
+  - color: current slot `K_BG`, walk slots `K_PAD`, ordinary filled slots `K_TEXT`
+- Empty-but-current slot:
+  - if `i < n`, centered text `(HOLDS)`
+  - position `x + 25`, `y + 13`
+  - font `FONT_XS`
+  - color `now ? K_BG : K_DIM`
+
+Keyboard under slots:
+
+- Constants:
+  - white pitch classes: `WK[7] = {0, 2, 4, 5, 7, 9, 11}`
+  - keyboard origin: `X0 = 15`, `Y0 = 116`
+  - white key size: `WW = 11`, `WH = 24`
+  - black key size: `BW = 7`, `BH = 14`
+- Slot chord notes:
+  - `slot_notes(ui.slot, nt, &held)` returns note count `nn`
+  - `held` makes the key color dimmer: `mix(K_BG, c, 9)`
+- Key color base:
+  - scans backward from `ui.slot` to the nearest non-gap slot
+  - if that slot is a walk slot, color is `K_PAD`
+  - otherwise color is `K_TEXT`
+- White keys:
+  - 19 white keys, `w = 0..18`
+  - MIDI note: `48 + 12 * (w / 7) + WK[w % 7]`
+  - key rectangle: `cv_rect(X0 + w * WW, Y0, WW - 1, WH, lit ? c : mix(K_BG, K_DIM, 6))`
+  - root marker: small disc radius `2` at the key bottom, color `K_BG`
+- Black keys:
+  - black-key slots run `w = 0..17`
+  - skip after E and B: `w % 7 == 2 || w % 7 == 6`
+  - MIDI note: `48 + 12 * (w / 7) + WK[w % 7] + 1`
+  - dark rim: `cv_rect(X0 + (w + 1) * WW - 2 - BW / 2, Y0, BW + 2, BH + 1, K_BG)`
+  - black key body: `cv_rect(X0 + (w + 1) * WW - 1 - BW / 2, Y0, BW, BH, lit ? c : mix(K_BG, K_PANEL, 10))`
+  - root marker: small disc radius `1` at `Y0 + BH - 4`, color `K_BG`
+
+Pending: exact `EN_NPROG`, `slot_is_gap()`, `slot_is_walk()`, `slot_label()`, and `slot_notes()` helper details.
+
 ## Pending visual sections to append
 
 Initial commit intentionally leaves these pending, to be appended one at a time:
@@ -671,7 +736,7 @@ Initial commit intentionally leaves these pending, to be appended one at a time:
 - exact `wave_ring()` geometry used by `draw_ripples()`
 - exact `SONG_HUE` color table used by `draw_tape()`
 - exact `ln_col()` colors used by `draw_song_lane()`
-- `draw_slots`
+- exact `EN_NPROG`, `slot_is_gap()`, `slot_is_walk()`, `slot_label()`, `slot_notes()`
 - exact `draw_header()`
 - exact `draw_knobs()`
 - exact `draw_oct()` / `draw_big()`
