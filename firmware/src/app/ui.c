@@ -5020,6 +5020,10 @@ static void restore_watch(void)
 
 /* the Pattern page: the six lanes (the drums' five, and the stabs'), sixteen steps each, the lane edited lit, the
  * accents taller, the step playing a column */
+#define PAT_Y0 17                                /* the first lane's top (a row of air under the PLAY line) */
+#define PAT_ROW 15                               /* lanes apart (17 left the sixth hard against the line under it) */
+#define PAT_LIT 15                               /* the panel behind the lane edited: a px of air round its accents */
+#define PAT_HINT 118                             /* the line under the six: 15 px of air above it, 14 below */
 static void draw_pattern(void)
 {
     static const uint16_t C[EN_NPLANE] = {K_PULSE, K_TEXT, K_DIM, K_RIM, K_CLAP, K_PAD};
@@ -5028,13 +5032,13 @@ static void draw_pattern(void)
     text_c(120, MAIN_SHIFT - 1, &FONT_XS, proj.par[P_DMODE] ? "PLAY: THE PATTERN" : "PLAY: AUTO (A KEY TAKES IT OVER)",
            proj.par[P_DMODE] ? K_ACC : K_DIM);
     if (en_playing)
-        cv_round(37 + pos * 12, 15, 11, 102, 2, K_PANEL);   /* (six lanes, 17 px apart) */
+        cv_round(37 + pos * 12, PAT_Y0 - 1, 11, PAT_ROW * (EN_NPLANE - 1) + PAT_LIT, 2, K_PANEL);   /* (over the six) */
     for (l = 0; l < EN_NPLANE; l++) {
         uint32_t p = lane_steps(l), a = proj.par[P_DMODE] ? (uint32_t)(uint16_t)proj.par[DACC_PARAM(l)] : 0u;
-        int32_t y = 17 + l * 17, sel = l == ui.lane;
+        int32_t y = PAT_Y0 + l * PAT_ROW, sel = l == ui.lane;
         int maybe = proj.par[P_DMODE] ? proj.par[DCH_PARAM(l)] < 50 : l == 4;   /* (a chance under half: rings) */
         if (sel)
-            cv_round(2, y - 2, 236, 17, 4, mix(K_BG, K_PANEL, 10));
+            cv_round(2, y - 1, 236, PAT_LIT, 4, mix(K_BG, K_PANEL, 10));
         cv_text(5, y + 1, &FONT_XS, SH[l], sel ? K_TEXT : K_DIM);
         for (i = 0; i < 16; i++) {
             int32_t x = 38 + i * 12;
@@ -5053,7 +5057,7 @@ static void draw_pattern(void)
             }
         }
     }
-    text_c(120, 124, &FONT_XS, "WHITE: STEPS   BLACK + WHITE: ACCENT", K_DIM);
+    text_c(120, PAT_HINT, &FONT_XS, "WHITE: STEPS   BLACK + WHITE: ACCENT", K_DIM);
 }
 
 /* (1.5.0, the user's: "info on the current set, such as the list of songs") the Set page (GLO again): the eight pieces
