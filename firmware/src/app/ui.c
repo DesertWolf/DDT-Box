@@ -3504,8 +3504,9 @@ static int draw_ripples(uint32_t now)           /* 1: something still moves */
     return live;
 }
 
-/* the noise in the ripples: a speck for each click that shows (en_nev_*), somewhere round the middle, on its side,
- * as big and bright as it sounds, fading fast; a pop brighter and bigger; a dust grain a soft, slower blob */
+/* the noise in the ripples: a sand grain for each click that shows (en_nev_*), somewhere round the middle, on its side,
+ * as big and bright as it sounds, blown right and settling as it ages, fading fast; a pop bigger and brighter;
+ * the slow ones grains the wind carries further (the Haboob look: drift and sand tones only, the taking unchanged) */
 #define SPK_N 24
 static struct {
     uint32_t t0;
@@ -3541,15 +3542,23 @@ static int draw_specks(uint32_t now)              /* 1: one still shows */
     int i, live = 0;
     for (i = 0; i < SPK_N; i++) {
         uint32_t age = now - spk[i].t0, life = spk[i].k == 2 ? 700u : spk[i].k == 1 ? 500u : 350u;
-        float s = (float)spk[i].s * (1.0f / 255.0f), f;
+        float s = (float)spk[i].s * (1.0f / 255.0f), f, u, h, t;
+        uint32_t hs;
+        int r;
         if (!spk[i].t0 || age >= life)
             continue;
         live = 1;
-        f = (0.45f + 0.55f * fm_minf(s * 2.0f, 1.0f)) * (1.0f - (float)age / (float)life);
-        if (spk[i].k == 2)
-            cv_disc(spk[i].x, spk[i].y, 3, mix(K_BG, K_NOISE, q16(f * 0.5f)));
-        else
-            cv_disc(spk[i].x, spk[i].y, spk[i].k == 1 ? 3 : 2, mix(K_BG, spk[i].k == 1 ? K_TEXT : K_NOISE, q16(f)));
+        u = (float)age / (float)life;             /* 0: just landed, 1: its last frame */
+        hs = (uint32_t)(int32_t)spk[i].x * 7349u + (uint32_t)(int32_t)spk[i].y * 1543u +
+             (spk[i].t0 & 1023u) * 37u;           /* (its own hash: the drift and the tone, so no two alike) */
+        h = (float)(hs & 255u) * (1.0f / 255.0f);
+        f = (0.45f + 0.55f * fm_minf(s * 2.0f, 1.0f)) * (1.0f - u);
+        r = spk[i].k == 0 ? 2 : 3;                /* (2 the smallest: a grain still reads on the small screen) */
+        t = 0.15f * (float)((hs >> 8) & 255u) * (1.0f / 255.0f) +
+            (spk[i].k == 2 ? 0.75f : spk[i].k == 1 ? 0.4f : 0.15f);   /* (the bigger the grain, the brighter) */
+        cv_disc(spk[i].x + (int)(u * (15.0f + 10.0f * h) + 0.5f),      /* (the wind: 15..25 px across its life) */
+                spk[i].y + (int)(u * (3.0f + 2.0f * h) + 0.5f), r,     /* (with a settle of 3..5 px) */
+                mix(K_BG, mix(K_ACC, K_TEXT, q16(t)), q16(f)));        /* (gold to sand, fading with its age) */
     }
     return live;
 }
