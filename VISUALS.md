@@ -242,17 +242,19 @@ Pending: exact `wave_ring()` geometry helper called by `draw_ripples()`.
 
 ## Specks
 
-Specks are transient discs around the ripple picture area.
+Specks are transient sand grains drifting across the ripple picture area.
 
 Known behavior:
 
-- Elliptical placement around `CX`, `CY`.
+- Elliptical placement around `CX`, `CY` (the taking unchanged, `specks_take`).
 - Radial spread roughly `12` to `96`.
 - Vertical compression about `0.44f`.
 - Life lengths by `spk.k`: `700u`, `500u`, `350u` for `k = 2, 1, 0`.
-- Larger specks use radius about `3`; smaller about `2`.
+- Drawn radius: `3` for `k = 2` and `1`, `2` minimum (a `5x3` blob, so a grain still reads on the small screen).
+- Drift with age (`draw_specks`): right about `15..25 px` and down about `3..5 px` over the grain's own life; the per-grain
+  spread comes from a hash of its `x`, `y` and `t0`, so they do not move in lockstep.
 - Alpha fades with age.
-- Colors mix toward `K_NOISE` and `K_TEXT`.
+- Colors: `K_BG` mixed toward a per-grain mix of `K_ACC` (gold) and `K_TEXT` (sand); the bigger the grain, the nearer `K_TEXT`.
 
 ## Orbits / ping loops
 
