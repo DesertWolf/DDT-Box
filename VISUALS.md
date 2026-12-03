@@ -1,0 +1,558 @@
+# VISUALS
+
+Visual inventory of the DDT_Box / Haboob look screens. This maps visual layers, overlays, page routing, constants, colors, geometry, and timing already read from `firmware/src/app/ui.c` and related files. Pending sections are listed and will be appended one function at a time.
+
+Primary sources:
+
+- `firmware/src/app/ui.c`
+- `firmware/src/app/app.h`
+- `firmware/src/app/main_fm1.c`
+- `firmware/src/app/setwire.c`
+- `firmware/src/app/plat.h`
+
+## Update and overlay model
+
+`main_fm1.c` calls `ui_frame()` at most every `16 ms`. `draw_main()` normally skips every third `ui.frame`, giving about 20 main visual updates per second.
+
+`ui_frame()` visual precedence:
+
+1. `draw_ask()` owns the whole screen during a setwire question.
+2. `draw_out()` owns the whole screen for a set outcome, `OUT_SHOW = 3000u`.
+3. `grid_up()` shows the effects grid when `ui.fx` is set or REC is held long enough (`GRID_HOLD`), then `draw_main()` still runs for announcer/signature purposes.
+4. Otherwise the normal visual path is `draw_header()`, `draw_main()`, `draw_knobs()`.
+
+Overlay state helpers: `ask_watch()`, `out_end(0)` when `ui.out_until` expires, `sxw_tick(plat_ms())`, `tape_clock(plat_ms())`, `ann_tick(plat_ms())`, `groove_tick()`, `cue_tick()`.
+
+## Splash
+
+`ui_splash(int f)` draws two `240 x 120` bands with `splash_band(f, 0)` and `splash_band(f, 120)`.
+
+`UI_SPLASH_N = 26`, about `1.4 s` at `55 ms` frames.
+
+`main_fm1.c` advances splash with `fm1_delay_ms(55)`.
+
+`Splash_band()`:
+
+- Fonts: `F[5] = {&FONT_L, &FONT_L, &FONT_M, &FONT_B, &FONT_S}`.
+- Font heights: `FH[5] = {32, 32, 24, 16, 16}`.
+- Name row center: `YC = 70`.
+- Ring colors: `C[5] = {K_TEXT, K_PAD, K_BELL, K_BASS, K_PULSE}`.
+- Ring center: `x = 120`, `y = YC - oy`.
+- Ring birth frames: `born = 1 + k * 4`.
+- Ring radius: `r = 12 + age * 8`.
+- Ring alpha: `1.0f - r / 140.0f`.
+- Main title appears from `f >= 1`, centered horizontally.
+- `DESERTWOLF` appears from `f >= 20`, centered at `y = 204 - oy`, `FONT_S`, `K_ACC` faded in.
+- Version line appears from `f >= 22`, centered at `y = 224 - oy`, `FONT_XS`, `K_DIM`.
+
+## Ask and OUT overlays
+
+Known constants:
+
+- `SXW_ASK_MS = 30000u` in `setwire.c`.
+- `ASK_SIG = 0x41534B21u`.
+- `OUT_SIG = 0x4F555421u`.
+- `OUT_SHOW = 3000u`.
+- `OUT_GRACE = 400u`.
+
+`draw_ask()` and `draw_out()` are whole-screen paths before normal header/main/knobs.
+
+Known ask/out band helpers:
+
+- Ask and out bands use two `240 x 120` bands.
+- `ask_bar()` draws a rounded `10 px` bar, track `K_LINE`, filled portion in a supplied color.
+- Ask titles normally use `K_ACC`; delete questions use `K_FROST`.
+- Known ask highlight panel: `cv_round(55, 132 - oy, 130, 42, 6, K_ACC)`.
+- Known out time bar: `x = 40`, `y = 214 - oy`, `w = 160`.
+
+Pending: exact full `draw_ask()` and `draw_out()` layout details beyond these fragments.
+
+## Card overlay
+
+`draw_card()` draws a temporary card near the middle/main area.
+
+Known card geometry:
+
+- `w = 196`
+- `h = 50`
+- `x = CX - w / 2`
+- `y = 34`
+- `CX = 120`
+
+Known card state fields: `ui.card_until`, `ui.card_t0`, `ui.card_col`, `ui.card_head`, `ui.card_text`, `CARD_FADE`.
+
+Known behavior: rounded panel/edge, brighter while fresh (about `120 ms`), fades over `CARD_FADE`. Head uses `FONT_B` at `y + 4`; body uses `FONT_XS` at `y + 28`, color `K_TEXT`. Pending: exact `CARD_FADE` value.
+
+## Main page routing and signatures
+
+`draw_main()` skips unless `ui.frame % 3u` is zero.
+
+`grid_up()`:
+
+```c
+return ui.fx || ((ui.btn >> B_REC & 1u) && plat_ms() - ui.down_t[B_REC] >= GRID_HOLD);
+```
+
+When `grid_up()` is true, `draw_main()` handles the effects-grid path and returns before normal Chords/Pattern pages.
+
+Known grid behavior:
+
+- `draw_grid()` uses hash signature `0x47524944u`.
+- It clears header/knob signatures.
+- It calls `grid_band(0)` and `grid_band(120)`.
+
+Known Pattern routing:
+
+- Pattern uses `V_PAT`.
+- After pattern drawing, known pattern path calls `draw_oct(now)`, `draw_big(now)`, then `cv_blit(0, MAIN_Y)`.
+
+Known signature state:
+
+- `draw_where()` is currently empty, but `where_sig` tracks header/picture state.
+- `where_sig` inputs include `en_song_ph`, `en_bars`, `en_drift`, `en_section`, `en_phrase_bar`, `en_playing`, `ui.solo`, `ui.lock`, `en_frozen`, `ui.view`.
+- Set/list signatures use `setlist_sig()` and known marker `0x53455420u`.
+- `big_on(now)` affects set-list signatures when the big ring changes state.
+
+Pending: full exact `draw_main()` view routing table.
+
+## Header and battery
+
+Known battery helpers:
+
+- `batt_bars()` thresholds: `>= 591` gives 3, `>= 561` gives 2, `>= 531` gives 1, else 0.
+- `batt_pct()` maps raw battery `521..601` to `0..100`.
+- USB power display: `1 + (plat_ms() / 600u) % 3u`.
+
+Known header concepts:
+
+- Header has title/value area.
+- Battery bars on the right.
+- USB charging animates roughly every `600 ms`.
+- Master clipping shows a red dot.
+- Known clip badge: `cv_disc(235, 13, 1, RGB(230, 64, 56))`.
+
+Pending: exact full `draw_header()` layout, exact battery bar geometry, exact text positions.
+
+## Knobs and arc rings
+
+`draw_knobs()` draws in the normal path after header/main.
+
+`arc_th()`:
+
+- Start turn: `a0 = 0.375f`.
+- Sweep: `sweep = 0.75f`.
+- Default `arc()` thickness: `3.4f`.
+- `bipolar & 1` enables bipolar fill.
+- `bipolar & 2` means no separate handle dot.
+- Handles are discs drawn near middle radius `rm = ro - th * 0.5f`.
+
+`arc_span_w()`:
+
+- Draws an LFO span over/under a knob ring.
+- Default `th = 3.4f`.
+- Outer span radii: `ro = r + (bold ? 3.7f : 2.7f)`, `ri = r + 1.0f`.
+- Inner span radii: `io = r - th - 0.6f`, `ii = io - (bold ? 2.8f : 1.5f)`.
+- Current dot is drawn at angle `(a0 + sweep * fn) * FM_TWO_PI` and radius `rm`.
+
+`arc_mark()`:
+
+- Small radial tick past a knob ring at a zone threshold.
+- On thick rings, mark can be two pixels wide.
+
+Known zones:
+
+- Motion: `0 Breathes`, `40 Sections`, `70 Breaks`.
+- Hits: `0 Shaker`, `15 Open hat`, `40 Offbeats`, `70 Rim`.
+- Bass Density: `0 Sparse`, `30 Pickups`.
+
+Pending: exact `draw_knobs()` page layout and exact knob positions.
+
+## Big ring and oct ring
+
+Known constants:
+
+- `BIG_R = 40`
+- `BIG_CY = 64`
+- `OCT_FADE = 250u`
+
+Known oct behavior:
+
+- Erases behind ring with a disc around `r + 7`.
+- Draws ring/value arc using `arc_th()`.
+- Draws panel under the ring.
+- Shows level number in ring center, or `MUTED` when muted.
+- Oct color order: `{K_PAD, K_BELL, K_BASS, K_PULSE, K_NOISE, K_PULSE, K_TEXT}`.
+- Oct value smooths with `ui.oct_v += (v - ui.oct_v) * 0.55f`.
+
+Known big-ring behavior:
+
+- Big value smooths with `ui.big_v += (tf - ui.big_v) * 0.55f`.
+- Helpers: `big_title`, `big_panel`, `zone_label_at`.
+- Zone labels appear around the big ring.
+
+Pending: exact full `draw_oct()` and `draw_big()` bodies.
+
+## Ripples infrastructure
+
+Known constants:
+
+- `CX = 120`
+- `CY = 48`
+- `RIP_N = 10`
+- `RIP_R = 124`
+- `RIP_V = 0.068f`
+- `PIC_Y1 = 90`
+- `RIP_K = 8`
+- `RIP_W = 64`
+- `EPK_N = 16`
+
+`circle()` is a midpoint one-pixel outline.
+
+Echo repeat helper uses `en_echo_ms`, `en_echo_pk`, `EPK_N`, thresholds `0.004f` and `0.05f`, `RIP_K`, `RIP_W`.
+
+Ripple layers include chord, pings, bass, drums.
+
+Pending: exact `draw_ripples()` body.
+
+## Specks
+
+Specks are transient discs around the ripple picture area.
+
+Known behavior:
+
+- Elliptical placement around `CX`, `CY`.
+- Radial spread roughly `12` to `96`.
+- Vertical compression about `0.44f`.
+- Life lengths by `spk.k`: `700u`, `500u`, `350u` for `k = 2, 1, 0`.
+- Larger specks use radius about `3`; smaller about `2`.
+- Alpha fades with age.
+- Colors mix toward `K_NOISE` and `K_TEXT`.
+
+## Orbits / ping loops
+
+Known orbit behavior:
+
+- Draws ping loops as rings around ripple center.
+- Loop radius: `rr = 30.0f + 13.0f * i`.
+- Angle uses `en_loop_pos[i]` and `EN_LOOP_LEN[i]`.
+- Glow uses `en_loop_glow[i]`.
+- Placement is a flattened ellipse style, with horizontal spread larger than vertical.
+- Angle base starts near the top of the loop.
+
+Pending: exact full `draw_orbits()` body.
+
+## Scope picture
+
+Known behavior:
+
+- Older scope buffer and current buffer drawn oldest-first.
+- Zero-crossing search in trace window.
+- Maximum amplitude over trace window.
+- Automatic gain scales waveform into the picture.
+- Older phosphor traces are faded before the current trace.
+- Dotted middle graticule and edge ticks.
+
+Known constants: `SC_X`, `SC_Y`, `SC_W`, `SC_H`, `SC_STEP`.
+
+Pending: exact `SC_*` values and exact scope geometry.
+
+## Spectrum picture
+
+Known behavior:
+
+- 512-point FFT pipeline with Hann window.
+- Band edges: `{1, 2, 3, 4, 5, 6, 7, 9, 12, 16, 22, 30, 40, 55, 75, 102, 138, 188, 256}`.
+- dB level formula maps to segments.
+- Attack fast, release/decay slow.
+- Peaks held/capped and decay.
+- Segment colors vary by level and color build.
+- `EN_METER_CLASSIC` affects meter colors: `1` classic green/yellow/red; `0` layer colors with top two amber/red.
+
+Known constants: `SP_NB`, `SP_X`, `SP_PITCH`, `SP_SEG`.
+
+Pending: exact `SP_*` values and exact spectrum geometry.
+
+## Tape helpers
+
+Known tape state:
+
+- `tp_shown` stores tape TIME in seconds.
+- `tape_clock(plat_ms())` tracks playback since PLAY/Set start.
+
+Known tape concept:
+
+- Tape screen has two reels.
+- Tape screen has erase/record/play heads.
+- Record head is lit by output.
+- Play head is lit by returning echo.
+- Tape clock/tempo display and song winding are part of the tape visual.
+
+Pending: exact `draw_tape()` body, constants, and reel/head geometry.
+
+## Song lane
+
+Known song lane helper:
+
+```c
+w = 232 - LN_X0;
+k = w / max(en_song_be, 1);
+SGX(b) = LN_X0 + (int32_t)(b * k + 0.5f);
+```
+
+Known behavior:
+
+- Intro, main song, and ending are shown in proportion.
+- Intro/ending use accent color concept (`K_ACC`).
+- Middle/main song uses `K_LINE`.
+- Each part/row is drawn from bar where it comes in to bar where it leaves.
+- Rows brighten once in and fade out when leaving.
+- While live, a white playhead line marks current position.
+- Endless can show the same structure dimmed as the song it would be.
+
+Pending: exact full `draw_song_lane()` body and exact intro/outro rectangles.
+
+## Normal lane area
+
+Known constants:
+
+- `LN_ROWS = 7`
+- `LN_Y0 = 94`
+- `LN_ROW = 7`
+- `LN_H = 5`
+- `LN_X0 = 40`
+- `VX = 50`
+- `LM_X = 8`
+- `LM_W = 22`
+- `LM_H = 4`
+
+Known lane helper:
+
+```c
+LN_XI(i) = LN_X0 + (int32_t)(i * 186 / 15)
+```
+
+Known desk meter constants:
+
+- `MT_SEG = 24`
+- `MT_DB = 2.0f`
+- `MT_X0 = 40`
+- `MT_P = 8`
+- `MT_W = 6`
+- `MT_Y0 = 32`
+- `MT_ROW = 14`
+- `MT_H = 10`
+
+Known desk meter labels: `CHD PNG BAS KCK HAT NOI MST`.
+
+Known desk meter behavior:
+
+- One row per part: chord, pings, bass, kick, hats, noise, master.
+- LED segments left to right: `-48 dB` to `0 dB`, `2 dB` per segment.
+- Peak held about a second, then falls.
+- Muted parts dark; soloed-out parts dimmed.
+- Master duck eats segments from the right.
+- Red header clip dot replaces older level-strip behavior.
+
+Pending: exact desk meter row color arrays and exact duck meter geometry.
+
+## Bass lane page
+
+Known constants/concepts: `BASS_ROOT_Y`.
+
+Known playhead panel:
+
+```c
+cv_round(VX - 2 + pos * 11, 98, 10, 46, 2, K_PANEL)
+```
+
+Known beat grid: `x = VX + i * 11 + 2`, `y = 140`, width `2`, height `4` on quarter beats (`i & 3 == 0`) and `2` on other steps; colors `K_DIM` on quarter beats, `K_LINE` elsewhere.
+
+Known note bar drawing:
+
+- x: `VX + i * 11`
+- y: `BASS_ROOT_Y - en_bass_off[i] * 1.3f - 5`
+- height: `10`
+- width: `bass_len(bar, i, gate) * 11 - 3`
+- active note color: `K_BASS`
+- nonactive played note color: `mix(K_BASS_T, K_BASS, 9)`
+- ghost groove notes draw a faint outline using `mix(K_BG, K_BASS_T, 14)`
+
+Known groove source: `en_groove(en_groove_pat(proj.par[P_GROOVE]))`.
+
+Known A/B concept: `phrase_ab(b, K_BASS)` when `en_phrase_bar == 3 || en_phrase_bar == 7`.
+
+## Chord lane page
+
+Known playhead panel: `cv_round(VX - 2 + pos * 11, 98, 10, 46, 2, K_PANEL)`.
+
+Known beat grid: same as bass lane.
+
+Known step spacing: `x = VX + i * 11`.
+
+Known echo ghost rows:
+
+- y: `116` and `122`
+- small outline rectangle: `x + 1`, `x + 6`, vertical `117..121`
+- color: `mix(K_BG, thrown ? K_TEXT : K_PAD, 6 + q16(ghost[i]) * 9 / 16)`
+
+Known stab bars:
+
+- velocity fallback: `0.7f`
+- height: `8 + 20 * v`
+- tail length: based on `en_stab_t60 * 0.5f / step_s`, clamped to next stab distance
+- tail rectangles: `x + k * 11 - 4`, y `118`, height `3`, color fading from `K_PAD_T`
+- normal stab: `cv_round(x, 120 - h / 2, 7, h, 2, color)`
+- normal colors: current playing `K_TEXT`, velocityed `K_PAD`, ghost `mix(K_PAD_T, K_PAD, 8)`
+- thrown stab: fixed height `30`, white outer frame `cv_round(x - 3, 120 - h / 2 - 3, 13, h + 6, 4, K_TEXT)`, inner mask `cv_round(x - 1, 120 - h / 2 - 1, 9, h + 2, 3, K_BG)`, fill color current `K_TEXT` or `K_PAD`
+
+Known echo ghost generation:
+
+- only if `!en_ext && proj.par[P_TEMPO] > 0`
+- echo offset: `e = en_echo_ms * proj.par[P_TEMPO] / 15000.0f`
+- repeats `k = 1..8`
+- amplitude starts `en_echo_in`, thrown steps boosted by `1.6f`
+- each repeat multiplies by `en_echo_g`
+- break if amplitude below `0.05f`
+
+## Pings lane page
+
+Known behavior:
+
+- Four loop rows, lengths conceptually `13, 17, 23, 29` eighths.
+- Row y: `100 + l * 11`.
+- Loop label mark: `cv_round(VX - 13, y + 3, 5, 4, 1, mix(K_BELL_T, K_BELL, 6 + 2 * l))`.
+- Step spacing: `x0 = VX + j * 176 / len`, `x1 = VX + (j + 1) * 176 / len - 2`, center `xc = (x0 + x1) / 2`.
+- Current step panel: `cv_round(xc - 4, y - 1, 9, 11, 2, K_PANEL)`.
+- Note dot: `cv_disc(xc, ny + 2, 2, color)` where `ny = y + 4 - clamp(n, 0, 4)`.
+- Empty step: `cv_rect(xc, y + 4, 1, 1, K_LINE)`.
+- Current glow color: `mix(K_BELL, K_TEXT, 4 + q16(g) * 12 / 16)`.
+- Non-current note color: `mix(K_BELL_T, K_BELL, 13)`.
+
+## Drums lane page
+
+Known behavior:
+
+- Playhead panel: `cv_round(VX - 2 + pos * 11, 101, 10, 40, 2, K_PANEL)`.
+- Step spacing: `x = VX + i * 11`.
+- A/B phrase concept: `phrase_ab(b, K_PULSE)` when `en_phrase_bar == 3 || en_phrase_bar == 7`.
+
+Kick row:
+
+- filled kick: `cv_round(x, 106, 8, 12, 2, color)`
+- color: current `K_TEXT`; low velocity `mix(K_PULSE_T, K_PULSE, 7)`; normal `K_PULSE`
+- ghost tick: `cv_rect(x + 3, 111, 2, 2, quarter ? K_DIM : K_LINE)`
+
+Hats row:
+
+- shaker filled: `cv_round(x, 124, 8, 12, 2, color)`
+- open hat outline at same footprint: horizontal edges at `124` and `135`, vertical sides at `125..134`
+- hat/open color: current `K_TEXT`; otherwise `mix(K_LINE, K_TEXT, 12)`
+- ghost tick: `cv_rect(x + 3, 129, 2, 2, quarter ? K_DIM : K_LINE)`
+
+## Noise lane page
+
+Known behavior:
+
+- Two bars/rows of sixteen steps: bar 1 y about `106`, bar 2 y about `126`.
+- Labels `1` and `2` at left.
+- Step spacing: `x = VX + i * 11`.
+- Active step panel: `cv_round(VX - 2 + (st & 15) * 11, (bar2 ? 126 : 106) - 5, 10, 20, 2, K_PANEL)`.
+- Step height: `4 + en_nz_vel[s] * 10 / 255`.
+- Colors conceptually `K_NOISE` for hits, `K_LINE`/`K_DIM` for marks/tails.
+- Rings/tails fade with `en_nz_t60`.
+- Dry random clicks are not shown.
+- Muted/no-crackle states blank the lane.
+
+## Pattern page
+
+Known behavior:
+
+- Uses pattern page in main area, often with `draw_oct()` and `draw_big()` overlay rings on Pattern route.
+- Pattern colors: `{K_PULSE, K_TEXT, K_DIM, K_RIM, K_CLAP, K_PAD}`.
+- Lane labels: `KICK`, `SHKR`, `OPEN`, `RIM`, `CLAP`, `STAB`.
+- Step x positions: `x = 38 + i * 12`.
+- Lane y positions roughly based on `17 + l * 17`.
+- Selected lane panel: `cv_round(2, y - 2, 236, 17, 4, mix(K_BG, K_PANEL, 10))`.
+- Playing column: `cv_round(37 + pos * 12, 15, 11, 102, 2, K_PANEL)`.
+- Accented steps are taller/higher.
+- Low-probability steps can be drawn as ring outlines rather than filled blocks.
+- Title is drawn in the shifted main header area (`MAIN_SHIFT`).
+
+## LFO pages
+
+Known `draw_lfo(int k)`:
+
+- `k = 0` chord LFO, `k = 1` noise LFO.
+- Main picture: `x` from `4` to `236`, center `x = 120`, center y `44`, radius `36`.
+- Middle line: `cv_rect(4, 44, 232, 1, mix(K_BG, K_LINE, 10))`.
+- Reach ticks along upper/lower reach bounds if `reach > 0`.
+- Current vertical line at `x = 120`, from `yc - rr` to `yc + rr`, step `3`, color `K_LINE`.
+- Bar ticks under picture at `y = yc + rr + 4`, taller bars for wave cycles or phrase bars.
+- Forecast wave ahead drawn dim from center to right.
+- Past history drawn from left edge to center, oldest left, fainter with age.
+- Wander part drawn as thin pink line using `mix(K_BG, K_RIM, 14)`.
+- Wave part drawn as thin white line using `mix(K_BG, K_TEXT, 14)`.
+- Current dot: `cv_disc(120, yc - en_lfo_tr[k][(wn - 1u) % EN_LFO_N] * rr / 127, 4, en_playing ? K_TEXT : col)`.
+- Reach labels shown at left edge with `FONT_XS` and dark shades.
+- `mx = 2.2f` for chord LFO, `mx = 2.0f` for noise LFO.
+- Colors: `col = k ? K_NOISE : K_PAD`.
+
+## Chord filter page
+
+Known constants:
+
+- `CF_X0 = 8`
+- `CF_X1 = 232`
+- `CF_YT = 8`
+- `CF_YB = 74`
+- `CF_OCT = 11.966f`
+
+Known behavior:
+
+- Draws 10 ms / 100 ms / 1 s decade guide lines as dotted verticals.
+- Guide colors use `K_BG` and `K_LINE`.
+- Faint stab level curve uses `K_BG` and `K_PAD`.
+- Bold cutoff curve uses `K_PAD`.
+- Hz labels at ends.
+- Uses `en_chord_env()` and `en_chord_cut()`.
+
+## Walk / key-change overlay
+
+Known constants:
+
+- `WK_X = 166`
+- `WK_Y = 82`
+- `WK_R = 42`
+
+Known behavior:
+
+- Walk name uses `EN_WALK_NAME`.
+- Walk fade uses `walk_fading(plat_ms())`.
+- During key change, an arrow from the previous root to the new root fades.
+- Fade time uses `wk_fade_ms()` and `wk_t0`.
+
+Pending: exact `draw_walk()` body and exact arrow geometry.
+
+## Engine fields used by visual code
+
+Known visual/engine fields already observed or mapped:
+
+`en_bars`, `en_tr_cue`, `en_song_be`, `en_song_bo`, `en_song_b0`, `en_song_ph`, `en_song_ask`, `en_echo_ms`, `en_echo_pk`, `en_echo_g`, `en_echo_in`, `en_hit_vel`, `en_hits`, `en_stabs`, `en_kick_v`, `en_nz_pat`, `en_nz_vel`, `en_nz_step`, `en_nz_t60`, `en_drum_pos[0]`, `en_spec`, `en_spec_w`, `en_scope`, `en_scope_w`, `en_nev_p`, `en_nev_k`, `en_nev_s`, `en_loop_pos`, `en_loop_glow`, `en_frozen`, `en_playing`, `en_phrase_bar`, `en_drift`, `en_section`, `en_lane`, `en_lane_sh`, `en_lane_op`, `en_stab_thr`, `en_stab_v`, `en_stab_t60`, `en_bass_gate`, `en_bass_off`, `en_lfo_w`, `en_lfo_bars`, `en_lfo_tr`, `en_lfo_wv`, `en_lfo_wd`, `en_lfo_reach_of`.
+
+Known engine exports possibly unused by `ui.c`, pending verification: `en_hat_v`, `en_bass_level`, `en_bass_octn`, `en_arc`.
+
+## Pending visual sections to append
+
+Initial commit intentionally leaves these pending, to be appended one at a time:
+
+- `draw_ripples`
+- `draw_tape`
+- `draw_song`
+- `draw_slots`
+- exact `draw_header()`
+- exact `draw_knobs()`
+- exact `draw_oct()` / `draw_big()`
+- exact `draw_grid()` / effects grid geometry
+- exact `draw_ask()` / `draw_out()`
+- exact `draw_walk()`
+- exact `SC_*` and `SP_*` values
