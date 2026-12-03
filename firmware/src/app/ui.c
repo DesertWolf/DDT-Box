@@ -3466,11 +3466,59 @@ static void wave_ring(float r, const float *w, float d, uint16_t c)
     (void)x0, (void)y0;
 }
 
+/* the Haboob look: an echo repeat drawn as a puff of dust rather than a ring. Grains sit round where the ring was,
+ * flat the way the specks are (the same 0.44f squash, so it reads as a dust cloud and not a circle), and blown right
+ * with the repeat's own age as the specks are (15..25 px with the same 3..5 px settle), so the puffs blow downwind.
+ * Fewer grains each later repeat (14, then down to four), spread looser and dustier (the radial scatter grows with k).
+ * The ripple's shape still shows and still dissolves: the local weight w[j] sets how many grains that part of the ring
+ * keeps and how far out its own sit. Grain positions come from a hash of the ripple, its t0, the repeat and the grain
+ * - never frand(), so a grain holds its place from frame to frame and nothing flickers. A throw: a plume - half again
+ * the grains, a wider spread, brighter gold, 3x3 for its first (2x2 for the rest). Grains a frame capped (DUST_MAX),
+ * and only cv_rect is used */
+#ifndef HABOOB_DUST
+#define HABOOB_DUST 1
+#endif
+#define DUST_MAX 220                               /* grains a frame: all the ripples and their repeats together */
+
+static uint32_t dust_hash(uint32_t x)                  /* (one grain's own: the same every frame, no two alike) */
+{
+    x ^= x >> 16;
+    x *= 0x7feb352du;
+    x ^= x >> 15;
+    x *= 0x846ca68bu;
+    x ^= x >> 16;
+    return x;
+}
+static int dust_puff(int i, int k, int n, float r, float t, const float *w, float d, uint16_t c, int thr, int left)
+{
+    const float sc = (3.0f + 2.2f * (float)k) * (thr ? 1.6f : 1.0f);   /* (later echoes: looser, dustier) */
+    const float u = fm_minf(t * (1.0f / 900.0f), 1.0f);               /* (its own age: 0 just blown, 1 carried) */
+    int g, drawn = 0;
+    for (g = 0; g < n && drawn < left; g++) {
+        uint32_t hs = dust_hash((uint32_t)i * 1009u + (rip[i].t0 & 1023u) * 73u + (uint32_t)k * 977u +
+                                (uint32_t)g * 3301u);
+        float h = (float)(hs & 255u) * (1.0f / 255.0f),                 /* (its own drift) */
+              v = (float)((hs >> 8) & 255u) * (1.0f / 255.0f),         /* (its own place along the radius) */
+              q = (float)((hs >> 16) & 255u) * (1.0f / 255.0f),        /* (kept or not: the shape thinning out) */
+              z = (float)((hs >> 24) & 255u) * (1.0f / 255.0f),        /* (its own place round the ring) */
+              ww = w[g * RIP_W / n],
+              aa = 6.2831853f * (float)g / (float)n + (z - 0.5f) * (6.2831853f / (float)n),
+              rr = r + d * ww * (1.0f + 0.35f * (float)k) + (v - 0.5f) * sc;
+        if (q > 0.30f + 0.70f * fm_fabsf(ww))                          /* (gone with the shape, never quite empty) */
+            continue;
+        cv_rect(CX + (int32_t)(rr * fm_cosf(aa) + 0.5f) + (int)(u * (15.0f + 10.0f * h) + 0.5f),   /* (the wind: */
+                CY + (int32_t)(0.44f * rr * fm_sinf(aa) + 0.5f) + (int)(u * (3.0f + 2.0f * h) + 0.5f),   /* 15..25 px */
+                thr && !k ? 3 : 2, thr && !k ? 3 : 2, c);                                          /* (right, 3..5 down) */
+        drawn++;
+    }
+    return drawn;
+}
+
 static int draw_ripples(uint32_t now)           /* 1: something still moves */
 {
     static const uint16_t LC[4] = {K_PAD, K_BELL, K_BASS, K_PULSE};
     const float ms = en_echo_ms > 20.0f ? en_echo_ms : 400.0f;
-    int i, live = 0;
+    int i, live = 0, left = DUST_MAX;
     for (i = 0; i < RIP_N; i++) {
         float age = (float)(now - rip[i].t0), w[RIP_W], tmp[RIP_W];
         int k, j, p = 0, seen = 0;
@@ -3491,10 +3539,24 @@ static int draw_ripples(uint32_t now)           /* 1: something still moves */
                 continue;
             seen = 1;
             c = mix(K_BG, en_frozen && rip_src < 2 && rip[i].lay < 2 ? K_FROST : rip[i].thr ? K_ACC : LC[rip[i].lay & 3], q16(a * 2.0f));
+#if HABOOB_DUST
+            {
+                int n = 14 - 2 * k;                            /* (14 at first, thinner each echo: never under four) */
+                if (n < 4)
+                    n = 4;
+                if (rip[i].thr)
+                    n += n / 2;                                /* (a throw's plume: half again the grains) */
+                if (rip[i].thr && !k)
+                    c = mix(K_BG, K_ACC, q16(a * 2.0f + 0.35f));   /* (and brighter gold) */
+                left -= dust_puff(i, k, n, r, t, w, 4.0f * rip[i].a[k], c, rip[i].thr, left);
+            }
+#else
             wave_ring(r, w, 4.0f * rip[i].a[k], c);   /* two pixels wide (a throw: three) */
             wave_ring(r + 1.0f, w, 4.0f * rip[i].a[k], c);
             if (rip[i].thr)
                 wave_ring(r + 2.0f, w, 4.0f * rip[i].a[k], c);
+            (void)left;
+#endif
         }
         if (!seen && rip[i].done && age > 200.0f)
             rip[i].on = 0;                       /* its last repeat has faded */
