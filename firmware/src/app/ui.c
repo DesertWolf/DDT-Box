@@ -2250,7 +2250,7 @@ static void load_tick(void)                      /* (every frame) the knob reste
     k = 0;
     ask_cat(why, &k, rc == -1 ? "only while stopped" : rc == -2 ? "the computer is busy"   /* (the outcome's line: 23
                                                   * characters at most) */
-                     : rc == SXW_E_NONE ? "no longer stored" : rc == SXW_E_NEWER ? "made by a newer DUB-1"
+                     : rc == SXW_E_NONE ? "no longer stored" : rc == SXW_E_NEWER ? "made by a newer HABOOB"
                      : "a set it can't read", sizeof why - 1u);
     say(t, rc == -1 ? "STOP FIRST" : "NOT LOADED");
     ld_help[ld_nlen < sizeof ld_help ? ld_nlen : 0] = 0;   /* (the name alone, as every outcome shows it) */
@@ -7038,7 +7038,7 @@ static void splash_band(int f, int32_t oy)
     const uint16_t C[5] = {K_TEXT, K_PAD, K_BELL, K_BASS, K_PULSE};
     int32_t w[5], x[5], k;
     for (k = 0; k < 5; k++)
-        w[k] = text_w(F[k], "DUB-1");
+        w[k] = text_w(F[k], "HABOOB");
     x[0] = 120 - w[0] / 2;                        /* the name in the middle; the repeats down the screen */
     cv_begin(240, 120, K_BG);
     for (k = 0; k < 5; k++) {                    /* the rings: one a strike, in its colour */
@@ -7058,14 +7058,14 @@ static void splash_band(int f, int32_t oy)
         t = fm_minf((float)age / 3.0f, 1.0f);
         t = t * (2.0f - t);                      /* (eased) */
         y = YC + (int32_t)((float)(yt - YC) * t);
-        cv_text(120 - w[k] / 2, y - FH[k] / 2 - oy, F[k], "DUB-1", mix(K_BG, C[k], (int)(16.0f * t) - 2 * k));
+        cv_text(120 - w[k] / 2, y - FH[k] / 2 - oy, F[k], "HABOOB", mix(K_BG, C[k], (int)(16.0f * t) - 2 * k));
     }
     if (f >= 1)                                  /* the name, struck */
-        cv_text(x[0], YC - FH[0] / 2 - oy, F[0], "DUB-1", mix(K_BG, K_TEXT, f >= 3 ? 16 : 6 * f));
+        cv_text(x[0], YC - FH[0] / 2 - oy, F[0], "HABOOB", mix(K_BG, K_TEXT, f >= 3 ? 16 : 6 * f));
     if (f >= 20)
-        text_c(120, 204 - oy, &FONT_S, "Dub techno for the FM-1", mix(K_BG, K_ACC, f >= 23 ? 16 : (f - 19) * 4));
+        text_c(120, 204 - oy, &FONT_S, "DESERTWOLF", mix(K_BG, K_ACC, f >= 23 ? 16 : (f - 19) * 4));
     if (f >= 22)
-        text_c(120, 224 - oy, &FONT_XS, "DUB-1  " EN_VERSION, K_DIM);   /* (two spaces: FONT_XS's one read "DUB-11.4.0") */
+        text_c(120, 224 - oy, &FONT_XS, "HABOOB  " EN_VERSION, K_DIM);   /* (two spaces: FONT_XS's one read "HABOOB1.4.0") */
     cv_blit(0, (uint32_t)oy);
 }
 
