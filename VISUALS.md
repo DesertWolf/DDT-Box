@@ -205,6 +205,9 @@ Known constants:
 - `RIP_K = 8`
 - `RIP_W = 64`
 - `EPK_N = 16`
+- `HABOOB_DUST = 1` (compile-time; 0: the `wave_ring()` rings as they were, to compare)
+- `DUST_MAX = 220` (grains a frame, all ripples and repeats together)
+- dust squash `0.44f`, drift `15..25 px` right and `3..5 px` down (the specks')
 
 `circle()` is a midpoint one-pixel outline.
 
@@ -232,13 +235,25 @@ Ripple layers include chord, pings, bass, drums.
   - thrown stab: `K_ACC`
   - otherwise layer color `LC[rip[i].lay & 3]`
   - color mixed from `K_BG` with alpha `q16(a * 2.0f)`
-- Draws each ripple as two concentric `wave_ring()` rings at `r` and `r + 1.0f`.
-- Thrown ripples add a third ring at `r + 2.0f`.
-- Each ring amplitude argument is `4.0f * rip[i].a[k]`.
+- (Haboob, `HABOOB_DUST` 1 by default) each visible repeat is drawn as a puff of sand grains by `dust_puff()`
+  instead of rings: `14 - 2*k` grains, never under four (a throw: half again, `1.5x`), at the repeat's radius `r`
+  with the specks' `0.44f` vertical squash, `2x2` px (`3x3` for a thrown stab's `k = 0`), in the color just chosen
+  (a thrown `k = 0` brighter: `q16(a * 2.0f + 0.35f)` toward `K_ACC`).
+  - Each grain's own place comes from `dust_hash()` of the ripple index, its `t0 & 1023`, `k` and the grain index -
+    never `frand()`, so nothing flickers frame to frame.
+  - The shape still dissolves: the weight `w[g * RIP_W / n]` sets whether that grain is kept
+    (kept while `q <= 0.30f + 0.70f * |w|`) and how far out it sits (`r + d * w * (1 + 0.35f * k)`), the shape
+    amplitude `d` still `4.0f * rip[i].a[k]`.
+  - Radial scatter `(3.0f + 2.2f * k) * (a throw: 1.6x)` - later echoes looser and dustier.
+  - Grains are blown right `15..25 px` and down `3..5 px` with the repeat's own age (`u = t / 900 ms`, capped at 1),
+    the specks' drift, so the puffs blow downwind.
+  - Grains are only `cv_rect`, `DUST_MAX = 220` of them a frame (a shared budget across ripples and repeats).
+- (`HABOOB_DUST 0`) two `wave_ring()` rings at `r` and `r + 1.0f` (a throw: a third at `r + 2.0f`), each with
+  amplitude argument `4.0f * rip[i].a[k]`.
 - If a ripple is done, has no visible repeats, and is older than `200 ms`, it turns off.
 - `rip_src` chooses whether ripples come from the whole song or a specific layer: `-1` whole, `-2` unset/other, otherwise a layer.
 
-Pending: exact `wave_ring()` geometry helper called by `draw_ripples()`.
+Pending: exact `wave_ring()` geometry helper called by `draw_ripples()` (`HABOOB_DUST 0`).
 
 ## Specks
 
