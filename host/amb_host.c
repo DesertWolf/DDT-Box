@@ -20,6 +20,12 @@
  *   peakreset                    restart the output peak (expect peak_db_min / peak_db_max)
  *   stabwatch                    (the STAB lane) the stabs' strikes counted from here, read from the engine's own
  *                                bar record (expect stabhits, stabmask, staboutside, stabpat)
+ *   revwatch                     (the look) the plate reverb's level watched from here, x100 - what the dust wall's
+ *                                heat shimmer is driven by (expect rev, revmax, revpeakms, revmin)
+ *   revstats                     print that watched window as it stands
+ *   revshot FILE.png [THRESH]    (the look) the wall at its most shimmering: the picture a frame after the level
+ *                                (x100, 40 by default) rises to THRESH; revdry FILE.png [THRESH] the same as it
+ *                                falls back to THRESH (0 by default: the reverb clean out)
  *   shot FILE.png                save the screen
  *   storescreen N                the project saved with the piece's view N, as a 1.4.0 build with six views would
  *   leds                         print the lit buttons and keys
@@ -718,6 +724,55 @@ static void duck_poll(void)                      /* (each ms of the run) */
         duck_on = 0;
     }
 }
+/* (the look) revwatch / revstats / revshot / revdry: the dust wall's heat shimmer - the engine's own en_rev, its
+ * plate's output level eased a chunk at a time, x100 here: read for the screen and for this probe, the engine
+ * untouched. revwatch opens a window of the level from here (expect rev: now, x100; revmax: the fullest it got in
+ * the window, revpeakms when, revmin: the emptiest); revstats prints that window as it stands, here. revshot FILE
+ * [THRESH]: one picture of the wall as the shimmer reaches THRESH (x100, 40 by default: the level rising to it),
+ * revdry FILE [THRESH]: the same as it falls back to THRESH (0 by default: the reverb clean out) - both armed from
+ * the line and fired a frame after the crossing, so the wall on the picture wobbles at the level it reports */
+static int rev_watch, rev_pk, rev_tr, rev_pk_ms, rev_min_ms, rev_now_ms, rev_shot, rev_dir, rev_thr, rev_seen;
+static char rev_f[256];
+static int rev_now(void)
+{
+    float e = en_rev;
+    if (e > 1.0f)
+        e = 1.0f;
+    else if (e < 0.0f)
+        e = 0.0f;
+    return (int)(e * 100.0f + 0.5f);
+}
+static void rev_poll(void)                       /* (each ms of the run) */
+{
+    const int v = rev_now();
+    rev_now_ms = v;
+    if (rev_watch) {
+        if (v > rev_pk)
+            rev_pk = v, rev_pk_ms = (int)now_ms;
+        if (v < rev_tr)
+            rev_tr = v, rev_min_ms = (int)now_ms;
+    }
+    if (!rev_shot || !en_playing)
+        return;
+    if (!ui_fresh)
+        return;                                  /* (a shot is a picture: fired a frame after the crossing, so the
+                                                  * canvas shows the wobble it is being taken for) */
+    if (rev_dir > 0 ? v < rev_thr : v > rev_thr)
+        rev_seen = 1;                            /* (a crossing, not a level: it has to come from the other side) */
+    else if (rev_seen && (rev_dir > 0 ? v >= rev_thr : v <= rev_thr)) {
+        png_write(rev_f);
+        printf("  %s: %s at %u ms (reverb %d, fullest %d at %d ms, emptiest %d, the shimmer %d px)\n",
+               rev_dir > 0 ? "revshot" : "revdry", rev_f, now_ms, v, rev_pk, rev_pk_ms, rev_tr,
+               (int)(SHIM_AMP * (float)v * 0.01f + 0.5f));
+        rev_shot = 0;
+    }
+}
+static void rev_stats(void)                      /* (the look: revstats, the window as it stands) */
+{
+    printf("  revstats: reverb %d now, fullest %d at %d ms, emptiest %d at %d ms (the shimmer %d .. %d px)\n",
+           rev_now_ms, rev_pk, rev_pk_ms, rev_tr, rev_min_ms,
+           (int)(SHIM_AMP * (float)rev_tr * 0.01f + 0.5f), (int)(SHIM_AMP * (float)rev_pk * 0.01f + 0.5f));
+}
 /* (step 7) a scenario's own cues: `cue` lines gathered a piece at a time, `cuesave` puts them into the project as a set
  * would (and saves WORK: they then live in its frame, as on the FM-1) */
 static d1c_cue_t hc_q[NPIECES][CUE_MAX];
@@ -1140,6 +1195,7 @@ static void run_ms(uint32_t ms)
         crec_poll();                             /* (step 7: cuerec's) */
         stab_poll();                             /* (the STAB lane: stabwatch's) */
         duck_poll();                             /* (the look: duckshot / duckflat's) */
+        rev_poll();                              /* (the look: revwatch / revshot / revdry's) */
         if (film && (double)now_ms >= film_due) {
             film_frame();
             film_due += 1000.0 / 30.0;
@@ -1496,6 +1552,14 @@ static int expect(const char *what, const char *val)
         got = (int)en_nev_w;
     else if (!strcmp(what, "duck"))               /* (the look) the kick's duck now, x100: the engine's own envelope */
         got = duck_now();
+    else if (!strcmp(what, "rev"))                /* (the look) the plate reverb's level now, x100: the engine's own */
+        got = rev_now();
+    else if (!strcmp(what, "revmax"))             /* (revwatch's window: the fullest it was, x100) */
+        got = rev_pk;
+    else if (!strcmp(what, "revpeakms"))          /* ... and when */
+        got = rev_pk_ms;
+    else if (!strcmp(what, "revmin"))             /* ... and the emptiest */
+        got = rev_tr;
     else if (!strcmp(what, "blits")) {           /* the screen's draws since the last ask */
         static uint32_t was;
         got = (int)(blits - was);
@@ -2222,6 +2286,20 @@ int main(int argc, char **argv)
             duck_thr = b[0] ? atoi(b) : 60;
             duck_dir = cmd[4] == 's' ? 1 : -1;
             duck_on = 1, duck_pk = 0, duck_seen = 0;
+        }
+        else if (!strcmp(cmd, "revwatch")) {     /* (the look) the plate reverb's level watched from here (expect rev,
+                                                  * revmax, revpeakms, revmin) */
+            rev_watch = 1, rev_pk = 0, rev_tr = 100, rev_pk_ms = rev_min_ms = 0;
+        }
+        else if (!strcmp(cmd, "revstats"))       /* (the look) that window, as it stands */
+            rev_stats();
+        else if (!strcmp(cmd, "revshot") || !strcmp(cmd, "revdry")) {   /* (the look) a picture of the dust wall at its
+                                                  * most shimmering / as the shimmer dies back: revshot FILE THRESH,
+                                                  * revdry FILE THRESH (the level x100: 40 up, 0 out by default) */
+            snprintf(rev_f, sizeof rev_f, "%s/%s", dir, a);
+            rev_thr = b[0] ? atoi(b) : (cmd[3] == 's' ? 40 : 0);
+            rev_dir = cmd[3] == 's' ? 1 : -1;
+            rev_shot = 1, rev_seen = 0;
         }
         else if (!strcmp(cmd, "shot")) {
             snprintf(out, sizeof out, "%s/%s", dir, a);

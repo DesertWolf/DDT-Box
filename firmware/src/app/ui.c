@@ -3489,7 +3489,52 @@ static uint32_t dust_hash(uint32_t x)                  /* (one grain's own: the 
     x ^= x >> 16;
     return x;
 }
-static int dust_puff(int i, int k, int n, float r, float t, const float *w, float d, uint16_t c, int thr, int left)
+/* the heat shimmer: the air over the storm wobbling sideways with the plate reverb - the engine's own en_rev (its
+ * output's level, eased a chunk at a time: amb.c), read once a frame here and nothing in the engine touched. A row's
+ * offset is sin(phase + y * SHIM_K) px: its size whole px - nought with the reverb shut, one px at the plate's
+ * half, two at its fullest; the phase creeps round once every SHIM_T ms - a lazy haze, not a jitter - and every
+ * row's own comes from the time and its place alone (never frand()), the same for the whole of a row. One per row
+ * for the wall (the rows of its runs that wobble alike go into one rect, so with the plate dry it draws exactly as
+ * it did) and one per grain for the puffs. HABOOB_DUST 0: no shimmer at all - its amp is nought, and the wall it
+ * drives is not drawn */
+#define SHIM_AMP (HABOOB_DUST ? 2 : 0)             /* px at the plate's fullest: whole px, the finest the screen has
+                                                  * (nought at once with HABOOB_DUST 0: the air is still) */
+#define SHIM_K 0.3f                                /* radians a row: a wave a score of px tall, so the wall bends as
+                                                  * it sways and the dust above it waves through it */
+#define SHIM_T 2000u                               /* ms the wave takes to creep past (heat, never jitter) - its own
+                                                  * step in the picture's signature lands on the storm's drift's: 125 */
+#define SHIM_PH 16                                 /* the picture's own signature: the wave in sixteen steps of its
+                                                  * cycle, and its size in px above those */
+static float shim_amp(void)                        /* the shimmer's size now: 0, 1 or 2 px */
+{
+    float e = en_rev;
+    if (e < 0.0f)
+        e = 0.0f;
+    else if (e > 1.0f)
+        e = 1.0f;
+    e *= (float)SHIM_AMP;
+    return (float)((int)(e + 0.5f));               /* (whole px: under half a px nothing here can move at all, so the
+                                                  * plate's own faint loop with its reverb shut is nought - and a
+                                                  * nought shimmer costs the picture no redraws whatever) */
+}
+static int shim_dx(uint32_t now, int y, float amp) /* a row's wobble, whole px: the time and the row, nothing else */
+{
+    float s;
+    if (amp <= 0.0f)
+        return 0;
+    s = fm_sinf((float)(now % SHIM_T) * (6.2831853f / (float)SHIM_T) + (float)y * SHIM_K) * amp;
+    return s < 0.0f ? -(int)(0.5f - s) : (int)(s + 0.5f);
+}
+static int shim_sig(uint32_t now, float amp)       /* what the picture is redrawn for: the wave's place and its size,
+                                                  * both stepped - nought with no shimmer, so a dry plate costs it
+                                                  * no redraws at all */
+{
+    if (amp <= 0.0f)
+        return 0;
+    return (int)((float)(now % SHIM_T) * ((float)SHIM_PH / (float)SHIM_T)) + ((int)amp << 4);
+}
+static int dust_puff(int i, int k, int n, float r, float t, const float *w, float d, uint16_t c, int thr, int left,
+                     uint32_t now, float amp)
 {
     const float sc = (3.0f + 2.2f * (float)k) * (thr ? 1.6f : 1.0f);   /* (later echoes: looser, dustier) */
     const float u = fm_minf(t * (1.0f / 900.0f), 1.0f);               /* (its own age: 0 just blown, 1 carried) */
@@ -3506,9 +3551,13 @@ static int dust_puff(int i, int k, int n, float r, float t, const float *w, floa
               rr = r + d * ww * (1.0f + 0.35f * (float)k) + (v - 0.5f) * sc;
         if (q > 0.30f + 0.70f * fm_fabsf(ww))                          /* (gone with the shape, never quite empty) */
             continue;
-        cv_rect(CX + (int32_t)(rr * fm_cosf(aa) + 0.5f) + (int)(u * (15.0f + 10.0f * h) + 0.5f),   /* (the wind: */
-                CY + (int32_t)(0.44f * rr * fm_sinf(aa) + 0.5f) + (int)(u * (3.0f + 2.0f * h) + 0.5f),   /* 15..25 px */
-                thr && !k ? 3 : 2, thr && !k ? 3 : 2, c);                                          /* (right, 3..5 down) */
+        {
+            int gy = CY + (int32_t)(0.44f * rr * fm_sinf(aa) + 0.5f) + (int)(u * (3.0f + 2.0f * h) + 0.5f);
+            cv_rect(CX + (int32_t)(rr * fm_cosf(aa) + 0.5f) + (int)(u * (15.0f + 10.0f * h) + 0.5f) +   /* (the wind: */
+                        shim_dx(now, gy, amp),                                                    /* 15..25 px right, */
+                    gy,                                                                           /* 3..5 down: the */
+                    thr && !k ? 3 : 2, thr && !k ? 3 : 2, c);                                     /* shimmer on its own row) */
+        }
         drawn++;
     }
     return drawn;
@@ -3518,21 +3567,31 @@ static int dust_puff(int i, int k, int n, float r, float t, const float *w, floa
 /* the dust wall: the storm's floor - a band of blown sand along the bottom of the picture, just above the lanes,
  * behind the grains and the chord's name. Its top edge is the rolling dunes: a smooth hash lattice (nine px wide)
  * with a ragged three px one over it, clamped ten .. fourteen tall, drifting right with the wind as the grains blow
- * (eight px a second) - all of it from hashes of the column's own place, never frand(), so it never flickers.
+ * (eight px a second) - all of it from hashes of the column's own place, never frand(), so it never flickers. The
+ * whole band wobbles sideways with the plate reverb as well (the heat shimmer, above): each of its
+ * rows on its own, up to two px, and nought at all with the reverb shut.
  * It breathes with the kick duck (the engine's own en_duck, 0 .. 1, one read a chunk: amb.c's duck envelope as it
  * pumps): the wall's whole height is full * (1 - 0.7 * en_duck), so it dips at each strike and swells back over the
  * release. Colour: dim dusty brown fading upward - K_BG toward the noise's warm sand, one tone for the body (three
  * steps of 16) and a paler one for its lit crest band (six), the same open or ducked so the wall never vanishes in a
  * dip and always stays under the grains' and puffs' own tones: a background layer whose edge does the breathing.
- * Columns of the same height merge into runs, each run one body rect and one crest rect: 240 cv_rect a frame at
- * most (WALL_RUNS of them). While stopped it settles flat and dim, no drift; HABOOB_DUST 0: no wall at all */
+ * Columns of the same height merge into runs, each run its body band and its lit crest band - and each band cut
+ * where its rows' heat wobble changes: rows wobbling alike in one rect, so with the plate dry a run is the very two
+ * rects it always was (the same columns, the same heights) and the wall never costs more than its 240 cv_rect
+ * (WALL_RECTS: the same walk counts them as it draws them). The runs at either edge reach WALL_EXT px past the
+ * screen, so a row blown sideways never opens a gap there. While stopped it settles flat and dim: no drift, no
+ * shimmer (the air is still); HABOOB_DUST 0: no wall at all */
 #define WALL_W 240                               /* (the main canvas's width: the wall runs the whole of it) */
 #define WALL_H 14                                /* its full height, px, above PIC_Y1 */
 #define WALL_FLOOR 0.70f                         /* the height left when a kick has the duck fully down (1 - 0.70) */
 #define WALL_LATT 9                              /* the dunes' lattice, px: their rolling wavelength */
 #define WALL_RAG 3                               /* the ragged bit of the edge: three px, sharp steps */
 #define WALL_WIND 8                              /* px a second the whole storm drifts right, as the grains blow */
-#define WALL_RUNS 120                            /* merged runs a frame, two rects each: 240 cv_rect at most */
+#define WALL_RECTS 240                           /* cv_rect a frame at most: merged runs, two rects each with the
+                                                  * plate dry, their bands cut where the rows' wobble changes when it
+                                                  * is not - what the walk is held to, bands and all */
+#define WALL_EXT 2                               /* px the runs at either edge reach past the screen: as far as a row
+                                                  * can be blown sideways, so no gap ever opens there */
 #define WALL_BODY 3                              /* the body's mix step (of 16, K_BG toward the sand): dim dusty brown */
 #define WALL_CREST 6                             /* ... and its lit crest's: paler sand, so the edge reads upward */
 #define WALL_SETTLE 3                            /* stopped: the settled band, flat along the bottom */
@@ -3566,31 +3625,57 @@ static int wall_col(int x, int sh, float br)
         amp = 0.714f;
     return (int)(WALL_H * amp * br + 0.5f);
 }
+static int wall_run(int x0, int w, int h, int cr, int b, int c, const int *dxr, int draw)   /* one merged run, drawn:
+                                                  * its lit crest band (c) and its body (b), each cut where its rows'
+                                                  * heat wobble changes - rows wobbling alike in one rect, so with the
+                                                  * plate dry (dxr all nought) it is the very two rects it always was.
+                                                  * dxr[i]: the run's i-th row from the top; draw 0: count its rects
+                                                  * only, the very way they are drawn */
+{
+    int n = 0, i = 0;
+    while (i < h) {
+        int d = dxr[i], k = 1;                    /* (how far down these rows wobble alike, and never past the band) */
+        while (i + k < h && dxr[i + k] == d && ((i + k) < cr) == (i < cr))
+            k++;
+        if (draw)
+            cv_rect(x0 + d, PIC_Y1 - h + i, w, k, i < cr ? c : b);
+        n++, i += k;
+    }
+    return n;
+}
 static void draw_dust_wall(uint32_t now)
 {
     const int sh = en_playing ? (int)((now * WALL_WIND) / 1000u) : 0;   /* (the drift, whole px: what the picture's
                                                  * own signature sees, so it redraws as the storm moves) */
     const float br = en_playing ? 1.0f - WALL_FLOOR * fm_minf(en_duck, 1.0f) : 0.0f;   /* 1.0 open .. 0.30 flat out */
     const int dim = en_playing ? 16 : WALL_DIM;                  /* (stopped: the settled band's dimmer tones) */
-    int hs[WALL_W], tol = 1, x0, x, r;
+    const float amp = en_playing ? shim_amp() : 0.0f;            /* (stopped: the air over settled dust is still) */
+    int hs[WALL_W], tol = 1, x0, x, r, dxv[WALL_H], bands[WALL_H + 1], j, h;
     for (x = 0; x < WALL_W; x++)
         hs[x] = en_playing ? wall_col(x, sh, br) : WALL_SETTLE;   /* (stopped: the whole band flat and low) */
+    for (j = 0; j < WALL_H; j++)                 /* (the wobble once for each row of the picture it covers, whatever
+                                                 * its runs: a run takes it from where its own rows sit in this) */
+        dxv[j] = shim_dx(now, PIC_Y1 - WALL_H + j, amp);
+    bands[0] = 0;
+    for (h = 1; h <= WALL_H; h++)                /* (a run this tall draws this many rects) */
+        bands[h] = wall_run(0, 0, h, h >= 5 ? 2 : 1, 0, 0, dxv + WALL_H - h, 0);
     for (; tol < 4; tol++) {                     /* (merge with as soft an edge as it takes to stay in the budget) */
         int base = hs[0];
-        r = 1;
+        r = 0;
         for (x = 1; x < WALL_W; x++) {
             if (hs[x] < base)
                 base = hs[x];                    /* (the shallower column rules the run: none is ever drawn over) */
             else if (hs[x] - base > tol)
-                r++, base = hs[x];
+                r += bands[base], base = hs[x];
         }
-        if (r <= WALL_RUNS)
+        r += bands[base];
+        if (r <= WALL_RECTS)
             break;
     }
     for (x0 = 0; x0 < WALL_W; x0 = x) {          /* each run: its body, and its lit crest band over that */
-        int x1 = x0 + 1, h, base = hs[x0], cr, b, c;
-        while (x1 < WALL_W) {                    /* (the very walk that counted the runs, so the budget holds: at
-                                                  * most WALL_RUNS of them, and none drawn over a shallower column) */
+        int x1 = x0 + 1, base = hs[x0], cr, b, c, rx, rw;
+        while (x1 < WALL_W) {                    /* (the very walk that counted its rects, so the budget holds: at
+                                                 * most WALL_RECTS of them, and none drawn over a shallower column) */
             if (hs[x1] < base)
                 base = hs[x1];
             else if (hs[x1] - base > tol)
@@ -3599,13 +3684,16 @@ static void draw_dust_wall(uint32_t now)
         }
         h = base;                                /* (the run's height: its shallowest column, how the dust lies) */
         cr = h >= 5 ? 2 : 1;
-        b = WALL_BODY * dim / 16;                              /* (the same tones open and ducked: the wall's own, so
-                                                  * it never disappears in a dip - what moves is its height) */
-        c = WALL_CREST * dim / 16;
-        cv_rect(x0, PIC_Y1 - h + cr, x1 - x0, h - cr, mix(K_BG, K_NOISE, b));   /* (two rects to a merged run: at
-                                                  * most one to a column, 240 to the wall: the body down to the
-                                                  * picture's last row, its crest band over the top of it) */
-        cv_rect(x0, PIC_Y1 - h, x1 - x0, cr, mix(K_BG, K_NOISE, c));
+        b = mix(K_BG, K_NOISE, WALL_BODY * dim / 16);          /* (the same tones open and ducked: the wall's own, so
+                                                 * it never disappears in a dip - what moves is its height) */
+        c = mix(K_BG, K_NOISE, WALL_CREST * dim / 16);
+        rx = x0, rw = x1 - x0;                   /* (the runs at either edge reach WALL_EXT px past the screen: a row
+                                                 * blown sideways never opens a gap there) */
+        if (!x0)
+            rx -= WALL_EXT, rw += WALL_EXT;
+        if (x1 == WALL_W)
+            rw += WALL_EXT;
+        wall_run(rx, rw, h, cr, b, c, dxv + WALL_H - h, 1);
         x = x1;
     }
 }
@@ -3616,6 +3704,12 @@ static int draw_ripples(uint32_t now)           /* 1: something still moves */
     static const uint16_t LC[4] = {K_PAD, K_BELL, K_BASS, K_PULSE};
     const float ms = en_echo_ms > 20.0f ? en_echo_ms : 400.0f;
     int i, live = 0, left = DUST_MAX;
+#if HABOOB_DUST
+    const float amp = en_playing ? shim_amp() : 0.0f;   /* (the shimmer's size, once a frame: one reading of the
+                                                  * engine's reverb level for the whole picture - and nought stopped,
+                                                  * the very way the picture's signature has it, so the grains a wave
+                                                  * moves are drawn on the frame that moved them) */
+#endif
     for (i = 0; i < RIP_N; i++) {
         float age = (float)(now - rip[i].t0), w[RIP_W], tmp[RIP_W];
         int k, j, p = 0, seen = 0;
@@ -3645,7 +3739,7 @@ static int draw_ripples(uint32_t now)           /* 1: something still moves */
                     n += n / 2;                                /* (a throw's plume: half again the grains) */
                 if (rip[i].thr && !k)
                     c = mix(K_BG, K_ACC, q16(a * 2.0f + 0.35f));   /* (and brighter gold) */
-                left -= dust_puff(i, k, n, r, t, w, 4.0f * rip[i].a[k], c, rip[i].thr, left);
+                left -= dust_puff(i, k, n, r, t, w, 4.0f * rip[i].a[k], c, rip[i].thr, left, now, amp);
             }
 #else
             wave_ring(r, w, 4.0f * rip[i].a[k], c);   /* two pixels wide (a throw: three) */
@@ -6007,10 +6101,15 @@ static void draw_main(void)
                                                   * wall belongs to the ripples picture: its drift and its breath are
                                                   * part of what that picture is redrawn for, so it moves without
                                                   * drawing the whole screen afresh any more often than it must) */
-    if (wall)
+    if (wall) {
+        const float amp = en_playing ? shim_amp() : 0.0f;
         h = hash(h, (uint32_t)(en_playing ? (int)(fm_minf(en_duck, 1.0f) * 16.0f + 0.5f) : 0) |   /* (the breath: 17
                                                   * steps of it, 0 .. 16) */
-                    (uint32_t)(en_playing ? ((int)((now * WALL_WIND) / 1000u) & 4095) << 5 : 0));   /* (the drift, whole px) */
+                    (uint32_t)(en_playing ? ((int)((now * WALL_WIND) / 1000u) & 4095) << 5 : 0) |   /* (the drift, whole px) */
+                    (uint32_t)shim_sig(now, amp) << 17);   /* (and the heat shimmer: the wave's place in its cycle and
+                                                  * its size, both stepped - nought with the plate dry, so a storm
+                                                  * without reverb costs the picture no redraws it didn't used to) */
+    }
 #endif
     if (h == ui.sig[1] && !moving && !oct_ring_on(now) && !card_on(now))
         return;
