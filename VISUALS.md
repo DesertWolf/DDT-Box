@@ -765,16 +765,36 @@ Initial commit intentionally leaves these pending, to be appended one at a time:
 
 ## Dust wall (haboob)
 
-The HABOOB picture's floor: a band of blown sand along the bottom of the ripple picture, drawn by `draw_dust_wall()` under `#if HABOOB_DUST` (`ui.c:3517-3612`), first in the picture branch after `cv_clip(0, PIC_Y1)` (`ui.c:6042-6044`) so the specks, puffs, orbits and chord name all lie over it. Not drawn on the FM / chord-filter / LFO pages or the scope / spectrum / tape screens, and those pages' signatures do not take it either (`ui.c:6004-6014`).
+The HABOOB picture's floor: a band of blown sand along the bottom of the ripple picture, drawn by `draw_dust_wall()` under `#if HABOOB_DUST` (`ui.c:3587-3699`), first in the picture branch after `cv_clip(0, PIC_Y1)` (`ui.c:6142`) so the specks, puffs, orbits and chord name all lie over it. Not drawn on the FM / chord-filter / LFO pages or the scope / spectrum / tape screens, and those pages' signatures do not take it either (`ui.c:6098-6113`).
 
 Known behavior:
 
 - Full height `WALL_H 14` px above `PIC_Y1 90`; the band's bottom row is the picture's last drawn row (`PIC_Y1 - 1` = coord 89, screen row 113), two rows above `LN_Y0 94`.
-- Top edge (`wall_col`, `ui.c:3553`): lattice `WALL_LATT 9` smoothstepped between `wall_hash` cells, plus a ragged `WALL_RAG 3` px step; amplitude clamped `0.714 .. 1.00` (dunes `10 .. 14` px); heights from hashes of the column's own place, never `frand()`.
+- Top edge (`wall_col`, `ui.c:3612`): lattice `WALL_LATT 9` smoothstepped between `wall_hash` cells, plus a ragged `WALL_RAG 3` px step; amplitude clamped `0.714 .. 1.00` (dunes `10 .. 14` px); heights from hashes of the column's own place, never `frand()`.
 - Drift: the lattice index is `x - now * WALL_WIND / 1000`, `WALL_WIND 8` px a second, while playing; no drift stopped.
 - Breath: height `* (1 - WALL_FLOOR * min(en_duck, 1))`, `WALL_FLOOR 0.70` (30 % left at a full duck); `en_duck` is read from the engine once a frame and never written here. Stopped: flat `WALL_SETTLE 3` px.
 - Color: `mix(K_BG, K_NOISE, step)` with `WALL_BODY 3` for the body and `WALL_CREST 6` for a lit crest band (2 px on a run of 5 px or more, else 1), unchanged by the duck; settled and stopped they are dimmed by `WALL_DIM 7` of the 16 steps. Measured: body `(49, 44, 32)`, crest `(82, 76, 57)`, settled `(24, 24, 16)` and `(32, 36, 24)`.
-- Runs: columns of the same height merge (`WALL_RUNS 120` a frame, two `cv_rect` each: 240 rects at most), the run drawn at its shallowest column; measured over all 50 scenarios: 59 300 frames with the wall, at most 17 runs (34 rects), 9 typical.
-- Signature: `draw_main` hashes the duck in 17 steps and the drift in whole px for the pages that draw this picture, so the wall moves without extra full redraws (`first.amb`: 1074 blits with the wall, 1083 with `HABOOB_DUST 0`).
-- Host probe: `duckshot FILE THRESH` / `duckflat FILE THRESH` shoot the wall at a duck crossing a frame after it, and report the wall's px there (`host/amb_host.c:666-721`); `expect duck` reads `en_duck` x100.
-- `HABOOB_DUST 0`: no wall, no drawing, no signature terms, and the probe reports `the wall 0 .. 0 px`.
+- Runs: columns merge on height *and* heat offset - `dxv[h]` (`ui.c:3657-3658`) gives the 14 rows their wobble, `bands[h]` (`ui.c:3659-3661`) counts the runs at each merge tolerance with the same `wall_run()` that draws them (`ui.c:3628-3645`), each run drawn at its shallowest column and split into crest / body pieces only where the offsets change, runs at either screen edge reaching `WALL_EXT 2` px past the edge so a shifted row cannot open a gap. Budget `WALL_RECTS 240` `cv_rect` a frame (`ui.c:3590`). Sweeping the walk (`/tmp/opencode/shim/rects.c`, 200 drift phases x 286 wave phases x 16 breaths x `amp` 0/1/2): worst 95 rects, tolerance 1 throughout, no frame over budget; dry, 26 rects wide open and 2 ducked flat.
+- Signature: `draw_main` hashes the duck in 17 steps, the drift in whole px and the heat shimmer (`shim_sig`, 16 steps of its cycle plus its px size) for the pages that draw this picture only (`ui.c:6098-6113`). With `amp` 0 the shimmer term is 0, so the plate's own faint loop costs the picture no redraws: `cmp-lo.amb` (playing, Reverb shut) 78 blits here and 78 in the pre-shimmer build, three runs each; the stopped script 118 both ways. `first.amb` blits are not evidence - 1082/1096 here, 1075/1081 in the pre-shimmer build, the same binary varying run to run.
+- Heat shimmer: `ui.c:3492-3535`, driven by the engine's `en_rev` - see "Heat shimmer (haboob)" below. The wall is where it reads most.
+- Host probe: `duckshot FILE THRESH` / `duckflat FILE THRESH` shoot the wall at a duck crossing a frame after it, and report the wall's px there (`host/amb_host.c:666-721`); `expect duck` reads `en_duck` x100. `revwatch`, `revstats`, `revshot FILE [THRESH]` and `revdry FILE [THRESH]` (`host/amb_host.c:727-775`, polled at `host/amb_host.c:1198`) watch the reverb the same way and print the shimmer's px; `expect rev` / `revmax` / `revpeakms` / `revmin` read `en_rev` x100 (`host/amb_host.c:1556-1561`).
+- `HABOOB_DUST 0`: no wall, no drawing, no signature terms, `SHIM_AMP` 0, and the probe reports `the wall 0 .. 0 px` and `the shimmer 0 .. 0 px`.
+
+## Heat shimmer (haboob)
+
+The air over the dust wobbling sideways with the plate's own reverb: `ui.c:3492-3535`, inside `#if HABOOB_DUST`, driven by the engine's read-only export `en_rev` (`amb.c:798`, `amb.c:6582`, `amb.h:372`) and by nothing else in the engine.
+
+Known behavior:
+
+- Size (`shim_amp`, `ui.c:3508-3519`): `SHIM_AMP (HABOOB_DUST ? 2 : 0)` px at the plate's fullest times `en_rev` clamped `0 .. 1`, rounded to whole px - so 0, 1 or 2 px, since whole px is the finest the screen has. Read once a frame and gated `en_playing` in each of its three users (`ui.c:3652` the wall, `ui.c:3708` the ripples and their puffs, `ui.c:6105` the picture's signature), so stopped air is still air and the signature always agrees with what is drawn.
+- Shape (`shim_dx`, `ui.c:3520-3527`): `sin((now % SHIM_T) * 2*pi/SHIM_T + row * SHIM_K) * amp`, whole px - `SHIM_K 0.3f` radians a row (a wave about 21 px tall, so the wall bends as it sways), `SHIM_T 2000u` ms to creep past, `fm_sinf`, never `frand()`, the same offset for the whole of a row.
+- Users: the wall's 14 rows (`dxv[]`, `ui.c:3657-3658`, and the runs banded by them), and one offset per grain in `dust_puff` (`ui.c:3536-3564`). The noise specks (`draw_specks`) are not shimmered, and nothing outside `#if HABOOB_DUST` is.
+- Cadence (`shim_sig`, `ui.c:3528-3535`): the wave in `SHIM_PH 16` steps of its cycle - a step every 125 ms, the same beat at which `WALL_WIND 8` px/s moves a px - and its px size above those, hashed into the picture's signature at `ui.c:6109`. `amp` 0 gives 0, so a dry plate adds no redraws (see the Dust wall signature bullet).
+- Engine export: `en_rev` is the plate's own output magnitude - `rabs` summing `|0.5*(wl+wr)|` per sample (`amb.c:6285`, `amb.c:6409`), meaned over the chunk into `pl_lev` (`amb.c:3284`, `amb.c:6492`) - scaled `128.0f`, clamped `0 .. 1` and eased over ~0.45 s next to `en_duck` (`amb.c:6582`). Nothing is fed back to the audio: `tests/scenarios/first.amb`'s `first.wav` is `a3e3b41f894866cc5e162a75fdaa2099`, as it was.
+- Levels, host-measured (`revwatch` + `revstats` over a 10 s pattern, x100): Reverb 0 -> `0`; Reverb 64 -> `7 .. 41`, i.e. 0 .. 1 px of shimmer; Reverb 127 -> `19 .. 98`, i.e. 0 .. 2 px. `24.0f` (the first cut, since re-measured) gave `1 .. 8` and `5 .. 28` - all under one px once the size is quantized, so it could not read.
+- Shots (`build/scenarios/look-shimmer/`, scratch scripts `/tmp/opencode/shim/shot-*.amb`): `shut.png` (Reverb 0, `the shimmer 0 .. 0 px`), `med.png` (64, `0 .. 1`), `full.png` (127, `0 .. 2`), `stopped.png` (playing at 127, then `tap PLAY`, then 3000 ms: `reverb 4`, 0 px). Against the pre-shimmer build at the same moment the dry playing shot and the stopped shot are identical, 0 of 57 600 px; `med.png` against `shut.png` differs in 136 px, 8 of them in the wall band (rows 100..113) and the rest in the puff rows 36..94; `full.png` against `shut.png` in 239 px, 16 in the wall band, the wall rows shifting +1 or +2 px and the `2x2` grains with them.
+
+Pending:
+
+- the shimmer's px on the FM-1 itself (measured through `amb_host` so far, not on hardware)
+- `SHIM_AMP` / `SHIM_K` / `SHIM_T` against the ear as well as the picture: only the picture has been checked
