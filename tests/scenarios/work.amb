@@ -7,7 +7,7 @@ wait 300
 # (a fresh unit's first boot saved WORK once: the flag of the sets the FM-1 comes with, stored with it)
 expect works 1
 expect objseq 0
-expect format 38
+expect format 39
 # a change, saved (GLO held) while it plays: into one of the two frames the boot erased ahead
 tap ENV
 spin K2 -100
@@ -22,7 +22,7 @@ expect works 2
 reboot
 wait 300
 expect par111 40
-expect format 38
+expect format 39
 expect migrated 0
 workcheck
 # mutated WORKs as the newest version, a boot each: the mutated one only when it reads whole, else the one before
@@ -188,3 +188,24 @@ expectname 6 Pressure 2
 expectname 2 Steppers
 expect recipe4 7
 expectname 4 Haze
+# (the BASS lane's three params) a WORK as the build before them wrote it (tests/host/work-format38.dub1: the host at
+# a3678c9, 173 parameters, the playing piece's stab lane its steps 4369, its accents 16, its chance 60): read as today's
+# (176) - lane 5's three as they were, lane 6's three from each piece's recipe (steps 0, accents 0, chance 100: every
+# bass note played, none dropped)
+dub1in tests/host/work-format38.dub1
+expect format 39
+expect piece 0
+expect par105 1
+expect par170 4369
+expect par171 16
+expect par172 60
+expect par173 0
+expect par174 0
+expect par175 100
+# (a piece never changed: its recipe's stab lane, and its new bass lane)
+turn PRESET 1
+wait 300
+expect piece 1
+expect par170 0
+expect par172 100
+expect par175 100

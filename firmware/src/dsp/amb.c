@@ -132,8 +132,8 @@ const en_param_t *en_param_info(int i) { return (i >= 0 && i < P_NPARAMS) ? &PAR
   *                  then the filter's slow sweep's pace (format 35: 1, a new place every 6-20 bars);
  *                  then the stabs' own pattern lane, lane 5 (format 38: steps 0, accents 0 - the first edit takes
  *                  Auto's bar over - and its chance 100: as the drum lanes', every stab played);
- *                  then the bass's own, lane 6 (steps 0, accents 0 - an accented step plays the note an octave up -
- *                  and its chance 100: as the other lanes', every bass note played)
+  *                  then the bass's own, lane 6 (format 39: steps 0, accents 0 - an accented step plays the note an
+  *                  octave up - and its chance 100: as the other lanes', every bass note played)
  * (Dri: Drift, 2 4 8 16 32 64 bars or Hold; ET: Echo time, 1/8 1/8. 1/4 1/4. 1/2 1 bar; Grv: the knob's, Drone,
  *  Offbeat, Dotted, Sync, Roller (GROOVE_NAME); CV, PV, BV, Kit: the voices, EN_CV_NAME ...) */
 static const struct {

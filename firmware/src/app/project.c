@@ -978,8 +978,9 @@ static int npar_of(uint32_t f)                   /* the parameters format f had;
 {
     return f < 8u ? 0 : f <= 10u ? NPAR10 : f <= 12u ? NPAR12 : f == 13u ? NPAR13 : f == 14u ? NPAR14 : f == 15u ? NPAR15
          : f == 16u ? NPAR16 : f <= 18u ? NPAR18 : f == 19u ? NPAR19 : f == 20u ? NPAR20 : f == 21u ? NPAR21
-         : f == 22u ? NPAR22 : f == 23u ? NPAR23 : f == 24u ? NPAR24 : f == 25u ? NPAR25 : f == 26u ? NPAR26
-         : f <= 28u ? NPAR28 : f == 29u ? NPAR29 : f <= 34u ? NPAR34 : f <= 37u ? NPAR37 : f <= PROJ_FORMAT ? P_NPARAMS : 0;
+         : f == 22u ? NPAR22 : f == 23u ? NPAR23 : f == 24u ? NPAR24 : f == 25u ? NPAR25
+         : f == 26u ? NPAR26 : f <= 28u ? NPAR28 : f == 29u ? NPAR29 : f <= 34u ? NPAR34
+         : f <= 37u ? NPAR37 : f == 38u ? NPAR38 : f <= PROJ_FORMAT ? P_NPARAMS : 0;
 }
 
 /* one piece's values from format u->fmt to today's: a slot's (sl, its par) or the playing ones (sl 0: no "never

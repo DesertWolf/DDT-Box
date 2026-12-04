@@ -89,6 +89,18 @@ expect par171 1
 expect par174 16
 expect par175 70
 expect par103 5
+# (the lane saved: the frame store's autosave, then a boot from it - the bass lane's three as they were left, the
+# Pattern mode with them, the stabs' own apart, the clap's nowhere on the page)
 tap PLAY
-wait 300
-expect playing 0
+wait 6000
+expect store_writes >3
+reboot
+wait 2000
+expect format 39
+expect par105 1
+expect par173 17492
+expect par174 16
+expect par175 70
+expect par171 1
+expect par172 100
+expect par103 5

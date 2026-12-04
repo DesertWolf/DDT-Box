@@ -7,8 +7,8 @@
 //   grid's names), perffx (PERFORM's four), moves [[card, what]] (EN_PF_* bits), parts, recipes [{ name, song [intro,
 //   main, outro] (phrases) }], smodes, song [P_SMODE, P_SINTRO, P_SMAIN, P_SOUTRO, P_TEMPO]
 export const T = {
-  format: 38,
-  npar: 173,
+  format: 39,
+  npar: 176,
   maxcue: 64,
   nmove: 9,
   nfx: 16,
@@ -191,6 +191,9 @@ export const T = {
     {"i":170,"name":"Stab steps","lo":-32768,"hi":32767,"def":0,"cue":1,"at":[],"text":null},
     {"i":171,"name":"Stab acc","lo":-32768,"hi":32767,"def":0,"cue":1,"at":[],"text":null},
     {"i":172,"name":"Stab chance","lo":0,"hi":100,"def":100,"cue":1,"at":[],"text":null},
+    {"i":173,"name":"Bass steps","lo":-32768,"hi":32767,"def":0,"cue":1,"at":[],"text":null},
+    {"i":174,"name":"Bass acc","lo":-32768,"hi":32767,"def":0,"cue":1,"at":[],"text":null},
+    {"i":175,"name":"Bass chance","lo":0,"hi":100,"def":100,"cue":1,"at":[],"text":null},
   ],
   sirens: [
     {"name":"Wail","card":"WAIL","tap":"one bar","held":"held: slow wails","knobs":[{"name":"Pitch","lo":-12,"hi":12,"def":0,"text":["-12","-12","-10","-9","-9","-7","-7","-5","-5","-3","-2","-2","0","0","+2","+3","+3","+5","+5","+7","+7","+9","+10","+10","+12"]},{"name":"Rate","lo":0,"hi":13,"def":11,"text":["1/16","1/8","1/8.","1/4","1/4.","1/2","1/2.","1 bar","1.5 bars","2 bars","3 bars","4 bars","6 bars","8 bars"]},{"name":"Depth","lo":1,"hi":24,"def":12,"text":["2 st","2 st","3 st","3 st","5 st","5 st","7 st","7 st","9 st","10 st","10 st","12 st","12 st","14 st","15 st","15 st","17 st","17 st","19 st","19 st","21 st","22 st","22 st","24 st"]},{"name":"Echo","lo":0,"hi":100,"def":50,"text":null}]},

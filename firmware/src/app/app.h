@@ -16,12 +16,17 @@
 #define PROJ_WAVE_MARK 0xB1u           /* (format 30, the LFO pages' layout B) proj.rsv[0] in a save whose LFOs
                                          * have a Wave (P_CLWAVE, P_NLWAVE: 0..100); a format 30 save without it is
                                          * the step 2 test builds' (zzo, zzp), those slots their Shape (0..4) */
-#define PROJ_FORMAT 38u                  /* 38 (the STAB lane): lane 5's three last in the enum (amb.h: P_DPAT5, its
-                                         * sixteen steps, P_DACC5 its accents, P_DCH5 its chance): 173 parameters, every
-                                         * parameter before in the place it had. A 37's or older save has no stab lane:
+#define PROJ_FORMAT 39u                  /* 39 (the BASS lane): lane 6's three last in the enum (amb.h: P_DPAT6, its
+                                         * sixteen steps, P_DACC6 its accents, P_DCH6 its chance): 176 parameters, every
+                                         * parameter before in the place it had. A 38's or older save has no bass lane:
                                          * its steps and accents empty (0) and its chance as the drum lanes' (100: every
-                                         * stab played, none dropped), all three from the piece's recipe (project.c's
-                                         * newpar); 37's and 36's had 170 (NPAR37)
+                                         * bass note played, none dropped), all three from the piece's recipe (project.c's
+                                         * newpar); 38's had 173 (NPAR38)
+                                         * 38 (the STAB lane): lane 5's three last in the enum (amb.h: P_DPAT5, its
+                                         * sixteen steps, P_DACC5 its accents, P_DCH5 its chance): 173 parameters, every
+                                         * parameter before in the place it had; a 37's or older save's three, as above,
+                                         * from the recipe (its steps and accents empty, its chance every stab played);
+                                         * 37's and 36's had 170 (NPAR37)
                                          * 37 (1.5.0, STORAGE-1.5.0.md): the project in the frame store, the WORK object
                                          * (storage.c's frames, container.c's chunks), no longer OBJ_PROJ: a new global
                                          * a new chunk, no 44 bytes to squeeze into; each piece's name and the set's
@@ -181,8 +186,11 @@ typedef struct {
  * project_t free to grow */
 #define NPAR36 (P_SWEEP + 1)
 #define NPAR37 NPAR36                            /* (format 37, 1.5.0's WORK: the values as 36's, 170 parameters;
-                                                  * 38 added lane 5's three: P_NPARAMS) */
+                                                  * 38 added lane 5's three, 39 lane 6's: P_NPARAMS) */
 _Static_assert(NPAR36 == 170 && NPAR37 == 170, "formats 36 and 37 had 170 parameters");
+#define NPAR38 (P_DCH5 + 1)                      /* (format 38, the STAB lane: 37's 170 with lane 5's three, P_DPAT5,
+                                                  * P_DACC5, P_DCH5: 173 parameters) */
+_Static_assert(NPAR38 == 173, "format 38 had 173 parameters");
 typedef struct {
     int16_t par[NPAR36];
     uint16_t pool;
