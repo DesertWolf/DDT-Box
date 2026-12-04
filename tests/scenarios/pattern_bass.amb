@@ -1,0 +1,94 @@
+# (the BASS lane) the Pattern page's six ROWS: KICK SHKR OPEN RIM BASS STAB - the drums' four shown, the bass's own,
+# and the stabs' (the clap, engine lane 4, has no row: its params are edited nowhere on the page, and its chance stays
+# the engine's own). KNOB 1 walks the rows in the order they are drawn, and stops at the last; KNOB 3 edits the row's
+# own lane's chance (the bass's P_DCH6, the stabs' P_DCH5); a key's first edit takes Auto over, every lane's, the
+# bass's from its bar as the engine exports it. The two shots are Auto, at a bar's downbeat: the bass row lit in the
+# bass's own colour, the stabs' row in the stabs' - and no seventh row anywhere. (NOTES.)
+listen
+wait 3000
+expect playing 1
+expect par172 100
+expect par175 100
+expect par103 5
+tap SEQ
+tap SEQ
+tap SEQ
+tap SEQ
+wait 400
+expect view 16
+# (KNOB 1: the six rows, in the order they are drawn)
+spin K1 1
+wait 200
+said Lane Shaker
+spin K1 1
+wait 200
+said Lane Open
+spin K1 1
+wait 200
+said Lane Rim
+spin K1 1
+wait 200
+said Lane Bass
+spin K1 1
+wait 200
+said Lane Stab
+# (and no seventh: the knob is clamped at the last row - a spin past it says nothing, the spin back says Bass)
+spin K1 5
+wait 200
+spin K1 -1
+wait 200
+said Lane Bass
+spin K1 1
+wait 200
+said Lane Stab
+spin K1 -5
+wait 200
+said Lane Kick
+# (Auto, while the song plays, at a bar's downbeat: each row shows its own lane's bar - the stabs' the generated
+# en_stab_pat, the bass's the bar as the engine exports it (en_lane[5]), the page's own view of the bass's part)
+bar 6
+expect stabpat >0
+spin K1 4
+wait 300
+said Lane Bass
+shot pattern_bass.png
+spin K1 1
+wait 300
+said Lane Stab
+expect stabpat >0
+shot pattern_stab.png
+spin K1 -1
+wait 300
+said Lane Bass
+# (KNOB 3 the row's lane's chance: the bass's own, the stabs' left alone, the clap's nowhere on the page)
+spin K3 -30
+wait 200
+expect par175 70
+expect par172 100
+expect par103 5
+# (the first edit: Play: Pattern, Auto taken over - the bass lane's from its playing bar, its accents its own)
+key b0 down
+tapkey w4
+key b0 up
+wait 200
+said Step 5 accented
+expect par105 1
+expect par173 >0
+expect par174 16
+expect par171 0
+expect par98 0
+spin K1 1
+wait 200
+said Lane Stab
+key b0 down
+tapkey w0
+key b0 up
+wait 200
+said Step 1 accented
+expect par171 1
+expect par174 16
+expect par175 70
+expect par103 5
+tap PLAY
+wait 300
+expect playing 0

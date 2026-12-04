@@ -161,7 +161,7 @@ static int oct_layer(int v)
 }
 /* the four knobs of each page: a parameter, or one of these; and what the knob is called there */
 enum { K_LEDS = 200, K_CPU, K_NONE, K_SLOT, K_CQ, K_CX,    /* (the Chords page: the slot, and its kind and type) */
-       K_LANE, K_LCH,                                        /* (the Pattern page: the lane, and its chance) */
+       K_LANE, K_LCH,                                        /* (the Pattern page: a row's lane, and its chance) */
        K_FILTER, K_DUB, K_ENERGY, K_SPACE,                   /* the master actions (EN_MAC_*), in that order */
        K_MODE,                                               /* (the Key page: the mode, as ALGORITHM sets it) */
        K_KSHAPE,                                             /* (1.4.0, the Drums page: the kick's shape: Four, Ghost, Half,
@@ -184,8 +184,24 @@ enum { K_LEDS = 200, K_CPU, K_NONE, K_SLOT, K_CQ, K_CX,    /* (the Chords page: 
        K_STORE };                                            /* (the user's, 2026-11-23: the Set page's KNOB 3, the
                                                               * cues' off) the pieces now stored as a set, from the
                                                               * FM-1 itself: the set it goes into (store_turn) */
-static const char *const LANE_NAME[EN_NPLANE] = {"Kick", "Shaker", "Open", "Rim", "Clap",   /* (the drums' five) */
-                                                  "Stab"};                                   /* (the STAB lane, lane 5) */
+/* (the BASS lane) the Pattern page shows six ROWS, not the seven engine lanes: the drums' four shown (the clap, engine
+ * lane 4, has no row - its params are its own, edited nowhere on the page, and Auto plays it as ever), the bass's, and
+ * the stabs'. ui.lane is a ROW (0..PAT_ROWS-1); every lane's parameter the page reads or writes is PAT_LANE[row]'s,
+ * through DPAT_PARAM / DACC_PARAM / DCH_PARAM. The tables it draws are PAT_ROWS long, each entry named - an entry
+ * missing cannot compile (the asserts) */
+#define PAT_ROWS 6
+static const uint8_t PAT_LANE[] = {0, 1, 2, 3, 6, 5};         /* KICK SHKR OPEN RIM BASS STAB; lane 4 (clap) not shown */
+static const char *const LANE_NAME[] = {"Kick", "Shaker", "Open", "Rim", "Bass",   /* (the drums' four shown, and the
+                                                                                   * bass's own) */
+                                       "Stab"};                                    /* (the STAB lane, engine lane 5) */
+#define PAT_ROWN(a) ((int)(sizeof a / sizeof a[0]))
+_Static_assert(PAT_ROWN(PAT_LANE) == PAT_ROWS, "the page's rows: one engine lane each");
+_Static_assert(PAT_ROWN(LANE_NAME) == PAT_ROWS, "the page's rows: a name each");
+static int pat_lane(int r)                     /* a row's engine lane (lane 0 for a place that is no row: the host's
+                                                 * stems draw the page with ui.lane unset, 0xFF) */
+{
+    return (unsigned)r < PAT_ROWS ? PAT_LANE[r] : 0;
+}
 _Static_assert(P_NPARAMS <= K_LEDS, "the knobs' own codes must come after the parameters");
 static const uint16_t VIEW_KNOB[NVIEWS][4] = {
     {K_ENERGY, P_VARY, P_MOTION, P_MOVE},      /* (1.4.0, the user's: Energy here alone (the Arrangement page's
@@ -465,7 +481,7 @@ static struct {
     uint32_t q_drops;                  /* (1.4.1) the engine's dropped commands, as last seen (en_queue_drops) */
     uint32_t prog_from;                /* (1.4.0) and taken only from this command on (en_queue_w after a piece's regrow):
                                         * PRESET spun fast handed a piece the slots of the one passed through */
-    uint8_t lane;                      /* the Pattern page: the lane edited */
+    uint8_t lane;                      /* the Pattern page: the row edited (a row of the page: PAT_LANE) */
     uint8_t grid_said;
     uint32_t btn, keys, btn_used;
     uint32_t enc_t[NE];
@@ -749,7 +765,7 @@ static int knob_get(int k)
     if (k == K_LANE)
         return ui.lane;
     if (k == K_LCH)
-        return proj.par[DCH_PARAM(ui.lane)];
+        return proj.par[DCH_PARAM(pat_lane(ui.lane))];   /* (ui.lane: the row) */
     if (k >= K_FILTER && k <= K_SPACE)
         return ui.mac[k - K_FILTER];
     if (k == K_MODE)
@@ -792,7 +808,8 @@ static void knob_range(int k, int *lo, int *hi)
     } else {
         *lo = 0;
         *hi = k == K_PLAY || k == K_VALUES || k == K_CUES ? 1 : k == K_LOAD || k == K_STORE ? SXW_NSETS - 1 : k == K_TRANS ? EN_NTRANS - 1 : k == K_WALK ? EN_NWALK - 1 : k == K_KSHAPE ? 3 : k == K_MODE ? EN_NMODES - 1 : k == K_LEDS ? 2 : k == K_CPU ? 100 : k == K_SLOT ? EN_NPROG - 1 : k == K_CQ ? EN_NCQ - 1 : k == K_CX ? EN_NCX - 1
-            : k == K_LANE ? EN_NPLANE - 1 : k == K_LCH ? 100 : 0;   /* (the lanes: the drums' five, and the stabs') */
+            : k == K_LANE ? PAT_ROWS - 1 : k == K_LCH ? 100 : 0;   /* (the page's six rows: the drums' four shown, the
+                                                                      * bass's, and the stabs') */
     }
 }
 static const char *knob_name(int k)
@@ -824,7 +841,7 @@ static void knob_text(int k, char *b)
     } else if (k == K_CQ || k == K_CX) {
         en_param_text((k == K_CQ ? P_CQ0 : P_CX0) + ui.slot, v, b);
     } else if (k == K_LANE) {
-        const char *n = LANE_NAME[(unsigned)v < EN_NPLANE ? v : 0];
+        const char *n = LANE_NAME[(unsigned)v < PAT_ROWS ? v : 0];
         while ((*b++ = *n++))
             ;
     } else if (k == K_LCH) {
@@ -969,10 +986,10 @@ static void knob_set(int k, int v)
         }
         return;
     } else if (k == K_LANE) {
-        ui.lane = (uint8_t)v;
+        ui.lane = (uint8_t)v;                    /* (a row of the page: 0..PAT_ROWS-1) */
         return;
     } else if (k == K_LCH) {
-        knob_set(DCH_PARAM(ui.lane), v);         /* (the lane's chance: lane 5 the stabs' own) */
+        knob_set(DCH_PARAM(pat_lane(ui.lane)), v);   /* (the row's lane's chance: the bass's and the stabs' own) */
         return;
     } else if (k >= K_FILTER && k <= K_SPACE) {
         ui.mac[k - K_FILTER] = (int8_t)v;
@@ -1533,20 +1550,29 @@ static void edit_released(uint32_t held)
 }
 
 /* ---------------------------------------------------------- the pattern --- */
-/* the Drums button a third time: the Pattern page. KNOB 1 the lane (kick, shaker, open hat, rim, clap, and lane 5 the
- * stabs' own), the white keys its sixteen steps (a key, a step: on or off), a black key held with a white one: that
- * step accented; KNOB 2 the accents' strength, KNOB 3 the lane's chance, KNOB 4 Play: Auto (generated, as ever) or
- * Pattern. The first edit takes the pattern over from what Auto plays (the stabs' the bar's en_stab_pat). The
- * arrangement still takes lanes out (a Break, a fill) */
+/* the Drums button a third time: the Pattern page. KNOB 1 the row (KICK, SHKR, OPEN, RIM, BASS, STAB - six rows, the
+ * clap's lane aside), the white keys its sixteen steps (a key, a step: on or off), a black key held with a white one:
+ * that step accented; KNOB 2 the accents' strength, KNOB 3 the row's lane's chance, KNOB 4 Play: Auto (generated, as
+ * ever) or Pattern. The first edit takes the pattern over from what Auto plays (the stabs' the bar's en_stab_pat, the
+ * bass's its bar as the engine exports it). The arrangement still takes lanes out (a Break, a fill) */
 static const uint8_t STEP_KEY[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};   /* the white keys */
-static uint32_t lane_steps(int d)              /* a lane's steps as the page shows them (lane 5 the stabs': Auto's
-                                                  * the bar's generated pattern, Play: Pattern the lane's own) */
+static uint32_t auto_steps(int d)              /* an engine lane's Auto: the drums' the generated drum_pat, the stabs'
+                                                  * the bar's en_stab_pat, the bass's its bar as the engine exports it
+                                                  * (en_lane[5]: the bass bus's steps, out when the part is muted or its
+                                                  * level 0 - what the engine has of the bar, its own export for the
+                                                  * bass's page, and nothing else) */
 {
-    return proj.par[P_DMODE] ? (uint32_t)(uint16_t)proj.par[DPAT_PARAM(d)] : d < 5 ? en_drum_pat[d] : en_stab_pat;
+    return d < 5 ? en_drum_pat[d] : d == 5 ? en_stab_pat : (uint32_t)en_lane[5];
+}
+static uint32_t lane_steps(int r)              /* a ROW's steps as the page shows them (Play: Pattern the row's lane's
+                                                  * own steps, Auto what that lane plays) */
+{
+    const int d = pat_lane(r);
+    return proj.par[P_DMODE] ? (uint32_t)(uint16_t)proj.par[DPAT_PARAM(d)] : auto_steps(d);
 }
 static void pattern_key(uint32_t key, uint32_t keys)
 {
-    int st, d = ui.lane, acc;
+    int st, r = ui.lane, d = pat_lane(r), acc;
     uint32_t m, black = 0;
     char t[24];
     for (st = 0; st < 16 && STEP_KEY[st] != key; st++)
@@ -1556,10 +1582,12 @@ static void pattern_key(uint32_t key, uint32_t keys)
     for (m = 0; m < 16; m++)
         keys &= ~(1u << STEP_KEY[m]);
     black = keys;
-    if (!proj.par[P_DMODE]) {                    /* the first edit: Auto's pattern, taken over */
+    if (!proj.par[P_DMODE]) {                    /* the first edit: Auto's pattern, taken over - every engine lane's
+                                                  * (the clap's too, which the page has no row for: it plays on as Auto
+                                                  * played it; the bass's its Auto bar, as the stabs' their own) */
         int k;
         for (k = 0; k < EN_NPLANE; k++)
-            knob_set(DPAT_PARAM(k), (int)(int16_t)(uint16_t)(k < 5 ? en_drum_pat[k] : en_stab_pat));
+            knob_set(DPAT_PARAM(k), (int)(int16_t)(uint16_t)auto_steps(k));
         knob_set(P_DMODE, 1);
     }
     m = (uint32_t)(uint16_t)proj.par[DPAT_PARAM(d)];
@@ -1573,7 +1601,7 @@ static void pattern_key(uint32_t key, uint32_t keys)
     }
     t[0] = 0;
     itoa_u((uint32_t)st + 1u, t);
-    say_as(LANE_NAME[d], 0, 0);
+    say_as(LANE_NAME[r], 0, 0);
     if (ann_on()) {
         sp_n = 0;
         sp_buf[0] = 0;
@@ -2472,7 +2500,7 @@ static void input(void)
                     continue;                    /* REC held: the effects (and their keys let go) */
             if (btn >> B_REC & 1u)
                 continue;                        /* (REC held: the other keys do nothing) */
-            if (ui.view == V_PAT && !ui.perf) {  /* the Pattern page: the white keys, the lane's steps */
+            if (ui.view == V_PAT && !ui.perf) {  /* the Pattern page: the white keys, the row's steps */
                 if (down)
                     pattern_key(i, keys);
                 continue;
@@ -5280,25 +5308,30 @@ static void restore_watch(void)
     }
 }
 
-/* the Pattern page: the six lanes (the drums' five, and the stabs'), sixteen steps each, the lane edited lit, the
- * accents taller, the step playing a column */
+/* the Pattern page: six rows - the drums' four shown (KICK SHKR OPEN RIM), the bass's, and the stabs' (the clap's lane
+ * aside: no row, its own params, Auto plays it), sixteen steps each, the row edited lit, the accents taller, the step
+ * playing a column */
 #define PAT_Y0 17                                /* the first lane's top (a row of air under the PLAY line) */
 #define PAT_ROW 15                               /* lanes apart (17 left the sixth hard against the line under it) */
 #define PAT_LIT 15                               /* the panel behind the lane edited: a px of air round its accents */
 #define PAT_HINT 118                             /* the line under the six: 15 px of air above it, 14 below */
 static void draw_pattern(void)
 {
-    static const uint16_t C[EN_NPLANE] = {K_PULSE, K_TEXT, K_DIM, K_RIM, K_CLAP, K_PAD};
-    static const char *const SH[EN_NPLANE] = {"KICK", "SHKR", "OPEN", "RIM", "CLAP", "STAB"};
+    static const uint16_t C[] = {K_PULSE, K_TEXT, K_DIM, K_RIM, K_BASS, K_PAD};   /* (KICK SHKR OPEN RIM BASS STAB) */
+    static const char *const SH[] = {"KICK", "SHKR", "OPEN", "RIM", "BASS", "STAB"};
     int l, i, pos = en_drum_pos[0];
+    _Static_assert(PAT_ROWN(C) == PAT_ROWS, "the page's rows: a colour each");
+    _Static_assert(PAT_ROWN(SH) == PAT_ROWS, "the page's rows: a short label each");
     text_c(120, MAIN_SHIFT - 1, &FONT_XS, proj.par[P_DMODE] ? "PLAY: THE PATTERN" : "PLAY: AUTO (A KEY TAKES IT OVER)",
            proj.par[P_DMODE] ? K_ACC : K_DIM);
     if (en_playing)
-        cv_round(37 + pos * 12, PAT_Y0 - 1, 11, PAT_ROW * (EN_NPLANE - 1) + PAT_LIT, 2, K_PANEL);   /* (over the six) */
-    for (l = 0; l < EN_NPLANE; l++) {
-        uint32_t p = lane_steps(l), a = proj.par[P_DMODE] ? (uint32_t)(uint16_t)proj.par[DACC_PARAM(l)] : 0u;
+        cv_round(37 + pos * 12, PAT_Y0 - 1, 11, PAT_ROW * (PAT_ROWS - 1) + PAT_LIT, 2, K_PANEL);   /* (over the six) */
+    for (l = 0; l < PAT_ROWS; l++) {
+        const int d = PAT_LANE[l];               /* (the row's engine lane: 4 the clap's, nowhere in the six) */
+        uint32_t p = lane_steps(l), a = proj.par[P_DMODE] ? (uint32_t)(uint16_t)proj.par[DACC_PARAM(d)] : 0u;
         int32_t y = PAT_Y0 + l * PAT_ROW, sel = l == ui.lane;
-        int maybe = proj.par[P_DMODE] ? proj.par[DCH_PARAM(l)] < 50 : l == 4;   /* (a chance under half: rings) */
+        int maybe = proj.par[P_DMODE] ? proj.par[DCH_PARAM(d)] < 50 : 0;   /* (a chance under half: rings: Auto's
+                                                   * ringing lane, the clap, is off the page) */
         if (sel)
             cv_round(2, y - 1, 236, PAT_LIT, 4, mix(K_BG, K_PANEL, 10));
         cv_text(5, y + 1, &FONT_XS, SH[l], sel ? K_TEXT : K_DIM);
@@ -5987,8 +6020,9 @@ static void draw_main(void)
     ui.grid_said = 0;
     if (ui.view == V_PAT) {                      /* the Pattern page: the steps */
         h = hash(hash(0x50415454u, ui.lane | (uint32_t)proj.par[P_DMODE] << 4 | (uint32_t)en_drum_pos[0] << 8), en_playing);
-        for (i = 0; i < EN_NPLANE; i++)
-            h = hash(hash(h, lane_steps(i)), (uint32_t)(uint16_t)proj.par[DACC_PARAM(i)]);
+        for (i = 0; i < PAT_ROWS; i++)          /* (the six rows drawn: the clap's lane is not, so its params are not
+                                                   * part of the page's own picture) */
+            h = hash(hash(h, lane_steps(i)), (uint32_t)(uint16_t)proj.par[DACC_PARAM(PAT_LANE[i])]);
         h = hash(h, (uint32_t)oct_ring_on(now) | (uint32_t)big_on(now) << 8);
         if (h != ui.sig[1] || oct_ring_on(now) || big_on(now)) {
             ui.sig[1] = h;
@@ -6612,7 +6646,7 @@ static void leds(void)
         b |= 1u << B_PLAY;
     if (en_frozen)
         b |= 1u << B_REC;
-    if (ui.view == V_PAT && !ui.perf && !grid_up()) {   /* the Pattern page: the lane's steps on the white keys */
+    if (ui.view == V_PAT && !ui.perf && !grid_up()) {   /* the Pattern page: the row's steps on the white keys */
         uint32_t p = lane_steps(ui.lane);
         for (i = 0; i < 16; i++)
             if (p >> i & 1u)
@@ -7068,9 +7102,9 @@ static void speak_dump(void)
                 else if (k == K_CQ || k == K_CX)
                     proj.par[(k == K_CQ ? P_CQ0 : P_CX0) + ui.slot] = (int16_t)x;
                 else if (k == K_LANE)
-                    ui.lane = (uint8_t)x;
+                    ui.lane = (uint8_t)x;      /* (a row of the page) */
                 else if (k == K_LCH)
-                    proj.par[DCH_PARAM(ui.lane)] = (int16_t)x;
+                    proj.par[DCH_PARAM(pat_lane(ui.lane))] = (int16_t)x;
                 else if (k == K_VALUES)
                     proj.values = (uint8_t)x;
                 else if (k == K_TRANS)
