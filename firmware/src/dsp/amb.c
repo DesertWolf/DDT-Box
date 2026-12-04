@@ -96,6 +96,7 @@ static const en_param_t PARAMS[P_NPARAMS] = {
     {"Drift", 0, 100, 0}, {"Chord LFO", -50, 50, 0}, {"Noise LFO", -50, 50, 0},
     {"Throws at", 1, 100, 40}, {"Sweep pace", 0, 1, 1},
     {"Stab steps", -32768, 32767, 0}, {"Stab acc", -32768, 32767, 0}, {"Stab chance", 0, 100, 100},
+    {"Bass steps", -32768, 32767, 0}, {"Bass acc", -32768, 32767, 0}, {"Bass chance", 0, 100, 100},
 };
 const en_param_t *en_param_info(int i) { return (i >= 0 && i < P_NPARAMS) ? &PARAMS[i] : &PARAMS[0]; }
 
@@ -130,7 +131,9 @@ const en_param_t *en_param_info(int i) { return (i >= 0 && i < P_NPARAMS) ? &PAR
  *                  new scale, the classics' median at 50, build/design/REPORT-models2.txt);
   *                  then the filter's slow sweep's pace (format 35: 1, a new place every 6-20 bars);
  *                  then the stabs' own pattern lane, lane 5 (format 38: steps 0, accents 0 - the first edit takes
- *                  Auto's bar over - and its chance 100: as the drum lanes', every stab played)
+ *                  Auto's bar over - and its chance 100: as the drum lanes', every stab played);
+ *                  then the bass's own, lane 6 (steps 0, accents 0 - an accented step plays the note an octave up -
+ *                  and its chance 100: as the other lanes', every bass note played)
  * (Dri: Drift, 2 4 8 16 32 64 bars or Hold; ET: Echo time, 1/8 1/8. 1/4 1/4. 1/2 1 bar; Grv: the knob's, Drone,
  *  Offbeat, Dotted, Sync, Roller (GROOVE_NAME); CV, PV, BV, Kit: the voices, EN_CV_NAME ...) */
 static const struct {
@@ -159,6 +162,7 @@ static const struct {
                     0,
                     0, 4, 20, 4, 1, 45, 100,
                     50, -2, 5, 45, 0,
+                    0, 0, 100,
                     0, 0, 100}},   /* (the user's, 2026-10-28: Basic's sweep the faster pace, 6-20 too static) */
     {"Chamber",    {55, 20, 62, 72, 20, 31, 6, 41, 70, 4, 45, 72, 50, 55, 30, 12, 0, 1, 128, 9, 5, 0,
                     2, 0, 0, 10, 0, 40, 1, 12, 45, 70, 45, 2, 0, 1,
@@ -182,6 +186,7 @@ static const struct {
                     0,
                     0, 4, 20, 4, 0, 55, 63,
                     30, -25, 50, 25, 1,
+                    0, 0, 100,
                     0, 0, 100}},
     {"Steppers",   {52, 35, 80, 82, 35, 58, 6, 41, 50, 1, 30, 50, 55, 25, 50, 8, 0, 1, 126, 2, 1, 0,
                     0, 0, 2, 35, 45, 60, 2, 5, 60, 50, 20, 1, 1, 2,
@@ -205,6 +210,7 @@ static const struct {
                     0,
                     0, 4, 20, 4, 1, 20, 88,
                     35, 11, 21, 35, 1,
+                    0, 0, 100,
                     0, 0, 100}},
     {"Fog",        {50, 34, 58, 62, 40, 82, 5, 41, 75, 2, 55, 72, 46, 80, 25, 42, 0, 1, 120, 7, 5, 0,
                     3, -1, 0, 15, 0, 30, 1, 30, 35, 80, 60, 0, 0, 3,
@@ -228,6 +234,7 @@ static const struct {
                     0,
                     0, 4, 20, 4, 0, 90, 100,
                     100, -12, -15, 24, 1,
+                    0, 0, 100,
                     0, 0, 100}},
     {"Concrete",   {58, 45, 70, 85, 25, 86, 5, 58, 50, 1, 25, 62, 60, 20, 60, 16, 0, 1, 136, 0, 7, 0,
                     6, 0, 4, 30, 10, 75, 3, 5, 50, 45, 15, 2, 3, 2,
@@ -251,6 +258,7 @@ static const struct {
                     0,
                     0, 4, 20, 4, 1, 90, 100,
                     90, 50, -6, 50, 1,
+                    0, 0, 100,
                     0, 0, 100}},
     {"Night Drive", {48, 45, 68, 78, 45, 82, 4, 33, 60, 3, 35, 65, 50, 40, 45, 28, 0, 1, 120, 10, 1, 0,
                     1, 0, 1, 25, 13, 55, 2, 15, 50, 60, 35, 4, 0, 0,
@@ -274,6 +282,7 @@ static const struct {
                     0,
                     0, 4, 20, 4, 0, 45, 100,
                     85, 25, 30, 40, 1,
+                    0, 0, 100,
                     0, 0, 100}},
     {"Pressure",   {55, 20, 75, 92, 20, 76, 6, 39, 55, 1, 20, 55, 48, 30, 35, 8, 0, 1, 126, 4, 2, 0,
                     5, 0, 1, 10, 5, 65, 2, 30, 70, 40, 40, 3, 4, 1,
@@ -297,6 +306,7 @@ static const struct {
                     0,
                     0, 4, 20, 4, 1, 40, 75,
                     50, 3, -3, 15, 1,
+                    0, 0, 100,
                     0, 0, 100}},
     {"Haze",       {45, 42, 58, 55, 50, 40, 5, 33, 80, 3, 60, 70, 45, 80, 25, 4, 0, 1, 116, 3, 0, 1,
                     3, 0, 0, 20, 10, 35, 1, 20, 30, 85, 70, 2, 0, 4,
@@ -320,6 +330,7 @@ static const struct {
                     0,
                     0, 4, 20, 4, 0, 60, 50,
                     55, -25, -13, 8, 1,
+                    0, 0, 100,
                     0, 0, 100}},
 };
 
@@ -2085,7 +2096,11 @@ static void drums_wait_step(int32_t k)          /* k samples went by: hits whose
 }
 
 /* ----------------------------------------------------------------- bass --- */
-EN_COLD static void bass_hit(int first, int up, int st)
+/* acc / vel: the BASS lane (lane 6, Play: Pattern) - its accent plays the note an octave above where it would otherwise
+ * sit (and takes the place of the plan's own octave note there, rather than stacking a second octave on it), its level
+ * for the step as dhit left it (1 accented, less unaccented as Accent turns up). Both nought / 1.0 in Auto, where the
+ * plan's octave note and the note's own level are exactly as they were */
+EN_COLD static void bass_hit(int first, int up, int st, int acc, float vel)
 {
     int pc = chord_pcs[0], n;
     (void)first;
@@ -2093,7 +2108,9 @@ EN_COLD static void bass_hit(int first, int up, int st)
                                                   * plan, the same each A bar, not drawn at each note: the screen shows it */
         pc = chord_pcs[2];
     n = bass_note(pc);
-    if (!first && up)
+    if (acc)
+        n += 12;                                /* (lane 6: an accented step, an octave up) */
+    else if (!first && up)
         n += 12;                                /* now and then, an octave up */
     if (bass.env < 0.05f)
         bass.note = (float)n;                   /* from silence: no slide */
@@ -2101,7 +2118,7 @@ EN_COLD static void bass_hit(int first, int up, int st)
     if (bass.gate > 0 || bass.midi_note)
         midi(0x82, bass.midi_note, 0);
     bass.gate = (int32_t)(bass_gate() * step_len);
-    bass.vel = bass_part >> st & 1u ? bass_pv : 1.0f;   /* (format 32: Density's faded note) */
+    bass.vel = (bass_part >> st & 1u ? bass_pv : 1.0f) * vel;   /* (format 32: Density's faded note; (lane 6) dhit's level) */
     bass_bite = 1.0f;
     {
         int bv = (unsigned)par[P_BVOICE] < EN_NBV ? par[P_BVOICE] : 0;
@@ -3113,8 +3130,8 @@ EN_COLD static void lanes(void)
     }
 }
 
-/* a pattern lane's hit (d: 0-4 the drums', 5 the stabs'): its chance (Play: Pattern only, so Auto's music stays as it
- * was), its accent */
+/* a pattern lane's hit (d: 0-4 the drums', 5 the stabs', 6 the bass's): its chance (Play: Pattern only, so Auto's music
+ * stays as it was), its accent */
 static int dhit(int d, int st, float *vel)
 {
     if (!par[P_DMODE])
@@ -3188,12 +3205,22 @@ EN_COLD static void tick(void)
                 drum_hit(4, v4, 0);
         }
     }
-    if (lay_bass && !(mutes & EN_M_BASS) && !(perf & EN_PF_KICKDROP) && bar_bass >> st & 1u) {
-        /* (1.3.0) the bar's notes, from the plan (Density and Energy: which rest, the same each A bar); the octave
-         * note, if the plan has one, the same place each bar */
-        const uint32_t first = bar_bass & (0u - bar_bass), below = bar_bass & ((1u << st) - 1u);
-        bass_hit(first >> st & 1u, ph.oct >= 0 && pcount(below) == ph.oct % (pcount(bar_bass) > 1 ? pcount(bar_bass) : 1) && st,
-                 st);
+    {   /* (the BASS lane) Play: Pattern, lane 6's own steps, its chance and its accents (dhit, as the other lanes), an
+         * accented step the note an octave up; Auto, the bar's generated pattern (bar_bass) and its plan, exactly as
+         * ever. The pitch itself is unchanged either way: the chord's root, the fifth and the octave note where the
+         * phrase's plan puts them - the plan counting the notes the bar actually plays (in Auto, bar_bass's own) */
+        const int dm = par[P_DMODE];
+        const uint32_t bpat = dm ? (uint32_t)(uint16_t)par[DPAT_PARAM(6)] : bar_bass;
+        if (lay_bass && !(mutes & EN_M_BASS) && !(perf & EN_PF_KICKDROP) && bpat >> st & 1u) {
+            /* (1.3.0) the bar's notes, from the plan (Density and Energy: which rest, the same each A bar); the octave
+             * note, if the plan has one, the same place each bar */
+            const uint32_t first = bpat & (0u - bpat), below = bpat & ((1u << st) - 1u);
+            const int cnt = pcount(bpat), acc = dm && (int)((uint32_t)(uint16_t)par[DACC_PARAM(6)] >> st & 1u);
+            float vel = 1.0f;
+            if (dhit(6, st, &vel))              /* (lane 6: Chance 0 the lane silent, the unaccented quieter) */
+                bass_hit(first >> st & 1u,
+                         ph.oct >= 0 && pcount(below) == ph.oct % (cnt > 1 ? cnt : 1) && st, st, acc, vel);
+        }
     }
     {   /* (the STAB lane) Play: Pattern, lane 5's own steps, its chance and its accents (dhit, as the drums' lanes);
          * Auto, the bar's generated pattern, as ever */

@@ -31,7 +31,7 @@
 #define EN_NLOOP 4                     /* ping loops */
 #define EN_LOOP_MAX 29
 #define EN_NDRUM 5                     /* kick, shaker, open hat, rim, clap */
-#define EN_NPLANE 6                    /* (the STAB lane) the pattern lanes: the drums' five, lane 5 the stabs' */
+#define EN_NPLANE 7                    /* (the BASS lane) the pattern lanes: the drums' five, lane 5 the stabs', 6 the bass's */
 #define EN_NPAD 4                      /* chord voices */
 
 /* modes: pools relative to the root (bit i: root + i semitones) */
@@ -188,16 +188,24 @@ enum {
      * Chance lets each through, the unaccented quieter as Accent turns up; Auto, as ever, the generated bar
      * (en_stab_pat), which these leave be. (The format's last three, so every parameter before keeps its place) */
     P_DPAT5, P_DACC5, P_DCH5,
+    /* (the BASS lane) the bass's own pattern lane, lane 6 (EN_NPLANE): its sixteen steps (bit i: step i, as int16), its
+     * accents, its chance (%), the other lanes' semantics. Drum play (P_DMODE): Pattern plays these steps, Chance lets
+     * each through, the unaccented quieter as Accent turns up, and an accented one an octave above the note it would
+     * otherwise play (bass_hit's acc); the pitch itself is the plan's as ever (the chord's root, its Fifth where the
+     * plan puts it, its octave note where the plan puts it). Auto, as ever, the generated bar (bar_bass), which these
+     * leave be. (The format's last three again, so every parameter before keeps its place) */
+    P_DPAT6, P_DACC6, P_DCH6,
     P_NPARAMS
 };
 typedef struct {
     const char *name;
     int16_t lo, hi, def;
 } en_param_t;
-/* a pattern lane's parameters (lanes 0-4 the drums', 5 the stabs': the format's last, hence the map) */
-#define DPAT_PARAM(l) ((l) < 5 ? P_DPAT0 + (l) : P_DPAT5)
-#define DACC_PARAM(l) ((l) < 5 ? P_DACC0 + (l) : P_DACC5)
-#define DCH_PARAM(l)  ((l) < 5 ? P_DCH0 + (l) : P_DCH5)
+/* a pattern lane's parameters (lanes 0-4 the drums', 5 the stabs', 6 the bass's: each lane's three are apart in the
+ * format, later lanes' added last, hence the map) */
+#define DPAT_PARAM(l) ((l) < 5 ? P_DPAT0 + (l) : (l) == 5 ? P_DPAT5 : P_DPAT6)
+#define DACC_PARAM(l) ((l) < 5 ? P_DACC0 + (l) : (l) == 5 ? P_DACC5 : P_DACC6)
+#define DCH_PARAM(l)  ((l) < 5 ? P_DCH0 + (l) : (l) == 5 ? P_DCH5 : P_DCH6)
 const en_param_t *en_param_info(int i);
 void en_param_text(int i, int v, char *buf);   /* the value as the screen shows it (10 bytes) */
 
