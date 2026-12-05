@@ -1,0 +1,78 @@
+# (the BASS lane, for listening) three rows of the Pattern page programmed by hand and played together: the kick's 1,
+# 5, 9, 13; the bass's off-beats 2, 6, 10, 14 with step 6 accented, an octave over the bar's lowest note; the stabs'
+# 1 and 11. Watched as it plays (host/amb_host.c: basswatch) and recorded: the four bars from a restart's downbeat are
+# build/scenarios/bass_listen/bass_listen.wav. (NOTES.)
+listen
+wait 3000
+expect playing 1
+tap SEQ
+tap SEQ
+tap SEQ
+tap SEQ
+wait 500
+expect view 16
+said Lane Kick
+spin K4 1
+wait 300
+said Play Pattern
+expect par105 1
+# (Lane Kick: 1, 5, 9, 13)
+tapkey w0
+wait 200
+tapkey w4
+wait 200
+tapkey w8
+wait 200
+tapkey w12
+wait 300
+expect par89 4369
+# (Lane Bass: the off-beats, step 6 accented)
+spin K1 4
+wait 300
+said Lane Bass
+tapkey w1
+wait 200
+tapkey w9
+wait 200
+tapkey w13
+wait 200
+key b0 down
+tapkey w5
+key b0 up
+wait 300
+expect par173 8738
+expect par174 32
+expect par175 100
+expect basslane 8738
+# (Lane Stab: 1 and 11)
+spin K1 1
+wait 300
+said Lane Stab
+tapkey w0
+wait 200
+tapkey w10
+wait 300
+expect par170 1025
+expect stablane 1025
+shot bass_listen_rows.png
+# (four bars of it, from a restart's downbeat: kick, bass, stabs, the accented bass note an octave up)
+tap PLAY
+wait 400
+tap PLAY
+expect playing 1
+bar 0  four bars, from the restart's downbeat
+wav bass_listen.wav
+basswatch
+stabwatch
+bar 4
+expect basshits 16
+expect bassmask 8738
+expect bassoutside 0
+expect bassoct 32
+expect basslo 29
+expect basshi 41
+bar 8
+expect staboutside 0
+expect stabmask 1025
+expect stabhits 16
+shot bass_listen.png
