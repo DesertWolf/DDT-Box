@@ -2575,10 +2575,12 @@ static void input(void)
             const int l = oct_layer(ui.view);
             set_voice(vp, proj.par[vp] + (int)e);   /* (every detent: a quick turn comes as several at once) */
             big_show(vp, vp == P_KIT ? "Kit" : "Voice", l >= 0 ? LC[l] : K_ACC);   /* (1.4.0: big in the centre) */
-        } else {                                 /* the middle of the screen: the ripples, a scope, a spectrum (the mode,
-                                                  * a piece's choice, is on the Key page) */
-            static const char *const SCREEN_NAME[SCR_N] = {"RIPPLES", "SCOPE", "SPECTRUM", "TAPE"};
-            static const char *const SN[SCR_N] = {"Ripples", "Scope", "Spectrum", "Tape"};
+        } else {                                 /* the middle of the screen: the dust wall and its rings (called the
+                                                  * Haboob on screen), a scope, a spectrum (the mode, a piece's choice,
+                                                  * is on the Key page) */
+            static const char *const SCREEN_NAME[SCR_N] = {"HABOOB", "SCOPE", "SPECTRUM", "TAPE"};   /* (said: the name
+                                                  * the user is given; the picture's own name stays the ripples) */
+            static const char *const SN[SCR_N] = {"Haboob", "Scope", "Spectrum", "Tape"};
             int at = 0, j;
             for (j = 0; j < SCR_N; j++)          /* (its place among the four; 1.4.0: the stored numbers kept) */
                 if (SCR_ORDER[j] == ui_screen_ok(proj.screen))
