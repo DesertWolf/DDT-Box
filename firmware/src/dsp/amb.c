@@ -3102,12 +3102,14 @@ EN_COLD static void lanes(void)
     const uint32_t mu = mutes | fd_quiet;   /* (1.4.0: a part the song has out, as muted) */
     const int kick = lay_kick && !kd_left && !(mu & EN_M_KICK) && !(perf & EN_PF_KICKDROP) && par[P_DRUMS] > 0,
               hats = !(mu & EN_M_HATS) && par[P_DRUMS] > 0;
-    en_lane[0] = (uint16_t)(mu & EN_M_CHORD || !par[P_CHORD] ? 0u : en_stab_pat);
+    en_lane[0] = (uint16_t)(mu & EN_M_CHORD || !par[P_CHORD] ? 0u
+                            : par[P_DMODE] ? (uint32_t)(uint16_t)par[DPAT_PARAM(5)] : en_stab_pat);
     en_lane[1] = (uint16_t)(kick ? bar_k & (fill ? 0x00FFu : 0xFFFFu) : 0u);
     en_lane[2] = (uint16_t)(hats ? (lay_hats ? bar_sh : 0u) | (lay_open || fill ? bar_op : 0u) : 0u);
     en_lane[3] = (uint16_t)(hats && lay_hats ? dpat(3) : 0u);
     en_lane[4] = (uint16_t)(hats && (sec == SEC_FULL || sec == SEC_GROOVE || par[P_DMODE]) ? dpat(4) : 0u);
-    en_lane[5] = (uint16_t)(lay_bass && !(mu & EN_M_BASS) && !(perf & EN_PF_KICKDROP) && par[P_BASS] > 0 ? bar_bass : 0u);
+    en_lane[5] = (uint16_t)(lay_bass && !(mu & EN_M_BASS) && !(perf & EN_PF_KICKDROP) && par[P_BASS] > 0
+                            ? (par[P_DMODE] ? (uint32_t)(uint16_t)par[DPAT_PARAM(6)] : bar_bass) : 0u);
     en_bass_gate = bass_gate();   /* (the bass's page: its notes' length) */
     en_bass_octn = (int8_t)(ph.oct >= 0 ? ph.oct % (pcount(bar_bass) > 1 ? pcount(bar_bass) : 1) : -1);
     en_lane_sh = (uint16_t)(hats && lay_hats ? bar_sh : 0u);   /* (the Drums page: the hats apart, and how loud) */
@@ -4064,7 +4066,10 @@ EN_COLD static void apply(int p, int v)
     case P_BASS: bass_vol = (float)(v * v) * 0.0001f; lanes(); break;
     case P_DRUMS: pulse_vol = (float)(v * v) * 0.0001f; lanes(); break;
     case P_HITS: hats_home(); break;
-    case P_DMODE: case P_DPAT0: case P_DPAT1: case P_DPAT2: case P_DPAT3: case P_DPAT4: lanes(); break;
+    case P_DMODE: case P_DPAT0: case P_DPAT1: case P_DPAT2: case P_DPAT3: case P_DPAT4:   /* (the BASS lane: the stabs'
+                                                  * lane 5's and the bass's lane 6's own too - the screen's lanes 0 and 5
+                                                  * are those lanes' steps in Play: Pattern, as the drums' lanes are) */
+    case P_DPAT5: case P_DACC5: case P_DCH5: case P_DPAT6: case P_DACC6: case P_DCH6: lanes(); break;
     case P_STABS: stabs_home(); break;
     case P_SWING: swing = (float)v * 0.004f; break;      /* the off sixteenths up to 0.4 of a step late */
     case P_HATS: case P_HTONE: {                 /* the piece's colour, moved by the sound page's Hats */

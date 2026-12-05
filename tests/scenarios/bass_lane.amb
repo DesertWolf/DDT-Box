@@ -1,0 +1,182 @@
+# (1.5.0, the BASS lane) the Pattern page's fifth row: Play: Pattern, its own steps 1, 5 accented, 9 accented, the
+# bars fired as written (the host's basswatch: the note-ons the engine sends for the bass's own notes), the accented
+# steps an octave over the bar's lowest note, Play: Auto again (the generative bar, not the lane's steps), its Chance
+# at 0 the lane silent, the screen's bass row and stab row as the engine exports them - at an edit while the song is
+# stopped as much as while it plays - and the lane saved and reloaded. (host-only probes: host/amb_host.c; NOTES.)
+listen
+wait 3000
+shot bass_home.png
+expect playing 1
+expect par175 100
+expect par174 0
+expect par173 0
+tap SEQ
+tap SEQ
+tap SEQ
+tap SEQ
+wait 500
+expect view 16
+spin K1 4
+wait 300
+said Lane Bass
+spin K4 1
+wait 300
+said Play Pattern
+expect playing 1
+expect par105 1
+expect par173 0
+expect par174 0
+expect basslane 0
+expect par170 0
+# (the row as the engine exports it, at each edit: the lane's own steps, no Auto bar underneath them)
+tapkey w0
+wait 300
+said Step 1 on
+expect par173 1
+expect basslane 1
+key b0 down
+tapkey w4
+key b0 up
+wait 300
+said Step 5 accented
+expect par173 17
+expect par174 16
+expect basslane 17
+# (and while the song is stopped: the edit itself refreshes the row, it does not wait for the next bar)
+tap PLAY
+wait 400
+expect playing 0
+expect basslane 17
+key b0 down
+tapkey w8
+key b0 up
+wait 300
+said Step 9 accented
+expect par173 273
+expect par174 272
+expect basslane 273
+shot bass_row.png
+spin K1 1
+wait 300
+said Lane Stab
+expect stablane 0
+tapkey w0
+wait 300
+said Step 1 on
+expect par170 1
+expect stablane 1
+spin K1 -1
+wait 300
+said Lane Bass
+# (four whole bars, from the top so the bars are the engine's bars 1..4: started afresh, and watched from a bar's
+# first sixteenth - its three steps each bar, none of them anywhere else, the two accented ones an octave over the
+# bar's lowest note)
+tap PLAY
+wait 400
+expect playing 1
+bar 1
+basswatch
+bar 2
+expect basshits 3
+expect bassmask 273
+expect bassoutside 0
+bar 3
+expect basshits 6
+expect bassmask 273
+expect bassoutside 0
+bar 4
+expect basshits 9
+expect bassmask 273
+expect bassoct 272
+bar 5
+expect basshits 12
+expect bassmask 273
+expect bassoutside 0
+expect bassoct 272
+expect basslo 29
+expect basshi 41
+# (Play: Auto again: the bass from the bar's generated pattern, not from the lane's steps (which stay as they were))
+spin K4 -1
+wait 300
+said Play Auto
+expect playing 1
+expect par105 0
+expect par173 273
+expect par174 272
+expect par175 100
+tap PLAY
+wait 400
+tap PLAY
+wait 400
+expect playing 1
+bar 1
+basswatch
+bar 5
+expect bassoutside >0
+expect bassmask !=17
+expect par173 273
+# (its Chance at 0: the lane silent, its steps as they were, the row still showing them)
+spin K4 1
+wait 300
+said Play Pattern
+spin K3 -100
+wait 300
+said Chance 0
+expect playing 1
+expect par175 0
+expect par173 273
+expect basslane 273
+tap PLAY
+wait 400
+tap PLAY
+wait 400
+expect playing 1
+bar 1
+basswatch
+bar 5
+expect basshits 0
+expect bassmask 0
+expect bassoutside 0
+expect bassoct 0
+spin K3 100
+wait 300
+said Chance 100
+expect par175 100
+# (the lane saved: the frame store's autosave, then a boot from it - the lane's three, the stabs' own apart)
+tap PLAY
+wait 6000
+expect store_writes >3
+reboot
+wait 2000
+expect format 39
+expect par105 1
+expect par173 273
+expect par174 272
+expect par175 100
+expect par170 1
+expect par171 0
+expect par172 100
+# (the reloaded lane plays its own steps again, its two accented steps an octave up)
+tap SEQ
+tap SEQ
+tap SEQ
+tap SEQ
+wait 500
+expect view 16
+spin K1 4
+wait 300
+said Lane Bass
+expect basslane 273
+tap PLAY
+wait 400
+tap PLAY
+wait 400
+expect playing 1
+bar 1
+basswatch
+bar 5
+expect basshits 12
+expect bassmask 273
+expect bassoutside 0
+expect bassoct 272
+shot bass_fires.png

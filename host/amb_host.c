@@ -20,6 +20,9 @@
  *   peakreset                    restart the output peak (expect peak_db_min / peak_db_max)
  *   stabwatch                    (the STAB lane) the stabs' strikes counted from here, read from the engine's own
  *                                bar record (expect stabhits, stabmask, staboutside, stabpat)
+ *   basswatch                    (the BASS lane) the bass's notes counted from here, read from the note-ons the engine
+ *                                sends for them (expect basshits, bassmask, bassoutside, bassoct, basslo, basshi;
+ *                                basslane, stablane: the screen's bass and stab rows, as the engine exports them)
  *   revwatch                     (the look) the plate reverb's level watched from here, x100 - what the dust wall's
  *                                heat shimmer is driven by (expect rev, revmax, revpeakms, revmin)
  *   revstats                     print that watched window as it stands
@@ -239,15 +242,19 @@ int plat_midi_in(uint32_t *pkt)
     *pkt = min_q[mi_r++ % MQ];
     return 1;
 }
+static void bass_seen(uint32_t n);               /* (basswatch, further down: off the engine's own bass note-ons) */
 void plat_midi_out(uint32_t pkt)
 {
+    const uint32_t st = (pkt >> 8) & 0xFF, d1 = (pkt >> 16) & 0xFF, d2 = (pkt >> 24) & 0xFF;
     midi_out_count++;
-    if (((pkt >> 8) & 0xFF) == 0xF8) {
+    if (st == 0x92 && d2)                        /* (the BASS lane: a bass note struck, 0x82 its release) */
+        bass_seen(d1);
+    if (st == 0xF8) {
         clock_out_count++;
         return;
     }
     if (midi_log)
-        fprintf(midi_log, "%u ms: %02X %02X %02X\n", now_ms, (pkt >> 8) & 0xFF, (pkt >> 16) & 0xFF, (pkt >> 24) & 0xFF);
+        fprintf(midi_log, "%u ms: %02X %02X %02X\n", now_ms, st, d1, d2);
 }
 /* the engine's MIDI out, as the device's glue sends it (USB-MIDI packet, cable 0) */
 void en_midi_out(uint32_t st, uint32_t d1, uint32_t d2) { plat_midi_out(st >> 4 | st << 8 | d1 << 16 | d2 << 24); }
@@ -668,6 +675,48 @@ static void stab_poll(void)                      /* (each ms of the run) */
         stb_hits += (uint32_t)__builtin_popcount(m);
         stb_out += (uint32_t)__builtin_popcount(m & ~prog);
     }
+}
+/* (the BASS lane) basswatch: the bass's notes as they are struck, read from the note-ons the engine sends for them
+ * (0x92: bass_hit's own, amb.c; the step it fell on the sixteenth the grid is on, en_bars, that sixteenth's bar the
+ * same / 16 - the engine sends its own note-ons in the tick that strikes it, so the grid is still the one it struck
+ * on). Counted from the line: the strikes, the steps they fell on (a mask: bit i step i+1, the bars watched together),
+ * those outside the BASS lane's programmed steps (Play: Pattern: what plays, so these say the lane fires as written;
+ * Play: Auto: what plays is the generated bar, so the generative pattern shows here), the notes lowest and highest,
+ * and the steps struck an octave over the lowest note of their bar - an accented step (bass_hit's acc), though the
+ * plan's own octave note is one as well, so a bar where the lane has two steps and one of them accented is what
+ * measures the accents clean. The host's own probe, off the MIDI the engine already sends: the engine untouched */
+static int bsw_on, bsw_bar, bsw_n, bsw_note[16], bsw_step[16], bsw_lo, bsw_hi;
+static uint32_t bsw_hits, bsw_mask, bsw_out, bsw_octm;
+static void bsw_bar_end(void)                    /* (a bar closed: its octaves over the whole bar, not only so far) */
+{
+    int i, j;
+    for (i = 0; i < bsw_n; i++)
+        for (j = 0; j < bsw_n; j++)
+            if (j != i && bsw_note[j] < bsw_note[i] && (bsw_note[i] - bsw_note[j]) % 12 == 0) {
+                bsw_octm |= 1u << (unsigned)bsw_step[i];
+                break;
+            }
+    bsw_bar = -1, bsw_n = 0;
+}
+static void bass_seen(uint32_t n)
+{
+    const uint32_t bar = en_bars >> 4;
+    const int st = (int)(en_bars & 15u);
+    if (!bsw_on)
+        return;
+    if ((int)bar != bsw_bar)
+        bsw_bar_end(), bsw_bar = (int)bar;
+    if (bsw_n < 16)
+        bsw_note[bsw_n] = (int)n, bsw_step[bsw_n++] = st;
+    bsw_hits++, bsw_mask |= 1u << (unsigned)st;
+    if (bsw_lo < 0 || (int)n < bsw_lo)
+        bsw_lo = (int)n;
+    if ((int)n > bsw_hi)
+        bsw_hi = (int)n;
+    if ((int)n >= bsw_lo + 12)                   /* (as it goes: over the lowest struck so far; bsw_bar_end the bar) */
+        bsw_octm |= 1u << (unsigned)st;
+    if (!((uint32_t)(uint16_t)en_par_now(P_DPAT6) >> st & 1u))
+        bsw_out++;
 }
 /* (the look) duckshot / duckflat: one picture of the dust wall where the kick has it down (duckshot: the duck up to
  * THRESH, duckflat: back down to it), armed from the line, fired inside the run a frame after the crossing so the
@@ -1713,6 +1762,22 @@ static int expect(const char *what, const char *val)
         got = (int)stb_out;
     else if (!strcmp(what, "stabpat"))           /* the bar's generated stab pattern (Auto plays this) */
         got = (int)en_stab_pat;
+    else if (!strcmp(what, "basshits"))          /* (basswatch) the bass notes struck since there */
+        got = (int)bsw_hits;
+    else if (!strcmp(what, "bassmask"))          /* the steps they fell on (a mask: bit i step i+1) */
+        got = (int)bsw_mask;
+    else if (!strcmp(what, "bassoutside"))       /* ... and those outside the BASS lane's programmed steps */
+        got = (int)bsw_out;
+    else if (!strcmp(what, "bassoct"))           /* the steps struck an octave over their bar's lowest note */
+        got = (int)bsw_octm;
+    else if (!strcmp(what, "basslo"))            /* the notes struck, the lowest and the highest */
+        got = bsw_lo;
+    else if (!strcmp(what, "basshi"))
+        got = bsw_hi;
+    else if (!strcmp(what, "basslane"))          /* the screen's bass row, as the engine exports it (en_lane[5]) */
+        got = en_lane[5];
+    else if (!strcmp(what, "stablane"))          /* ... and its stab row (en_lane[0]) */
+        got = en_lane[0];
     else if (!strncmp(what, "par", 3)) {        /* parN: parameter N (amb.h P_*) */
         int k = atoi(what + 3);
         if (k < 0 || k >= P_NPARAMS) {
@@ -2279,6 +2344,10 @@ int main(int argc, char **argv)
             peak_out = 0.0f;
         else if (!strcmp(cmd, "stabwatch")) {   /* (the STAB lane) the strikes counted from here */
             stb_on = 1, stb_hits = 0, stb_mask = 0, stb_out = 0, stb_seen = 0, stb_bar = 0xFFFFFFFFu >> 4;
+        }
+        else if (!strcmp(cmd, "basswatch")) {   /* (the BASS lane) the bass's notes counted from here */
+            bsw_on = 1, bsw_hits = 0, bsw_mask = 0, bsw_out = 0, bsw_octm = 0;
+            bsw_bar = -1, bsw_n = 0, bsw_lo = -1, bsw_hi = -1;
         }
         else if (!strcmp(cmd, "duckshot") || !strcmp(cmd, "duckflat")) {   /* (the look) a picture where the duck has
                                                   * the wall down / back up: duckshot FILE THRESH, duckflat FILE THRESH */
