@@ -3208,9 +3208,11 @@ EN_COLD static void tick(void)
         }
     }
     {   /* (the BASS lane) Play: Pattern, lane 6's own steps, its chance and its accents (dhit, as the other lanes), an
-         * accented step the note an octave up; Auto, the bar's generated pattern (bar_bass) and its plan, exactly as
-         * ever. The pitch itself is unchanged either way: the chord's root, the fifth and the octave note where the
-         * phrase's plan puts them - the plan counting the notes the bar actually plays (in Auto, bar_bass's own) */
+         * accented step the note an octave up - the only octave jump the lane has, since its steps are the user's own
+         * and the bar has no plan to place an octave note in; Auto, the bar's generated pattern (bar_bass) and its plan,
+         * exactly as ever. The pitch itself is unchanged either way: the chord's root, the fifth and the octave note
+         * where the phrase's plan puts them - the plan counting the notes the bar actually plays (in Auto, bar_bass's
+         * own) */
         const int dm = par[P_DMODE];
         const uint32_t bpat = dm ? (uint32_t)(uint16_t)par[DPAT_PARAM(6)] : bar_bass;
         if (lay_bass && !(mutes & EN_M_BASS) && !(perf & EN_PF_KICKDROP) && bpat >> st & 1u) {
@@ -3221,7 +3223,7 @@ EN_COLD static void tick(void)
             float vel = 1.0f;
             if (dhit(6, st, &vel))              /* (lane 6: Chance 0 the lane silent, the unaccented quieter) */
                 bass_hit(first >> st & 1u,
-                         ph.oct >= 0 && pcount(below) == ph.oct % (cnt > 1 ? cnt : 1) && st, st, acc, vel);
+                         dm ? 0 : ph.oct >= 0 && pcount(below) == ph.oct % (cnt > 1 ? cnt : 1) && st, st, acc, vel);
         }
     }
     {   /* (the STAB lane) Play: Pattern, lane 5's own steps, its chance and its accents (dhit, as the drums' lanes);
