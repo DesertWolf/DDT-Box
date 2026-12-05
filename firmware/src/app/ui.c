@@ -1601,7 +1601,7 @@ static void pattern_key(uint32_t key, uint32_t keys)
     }
     t[0] = 0;
     itoa_u((uint32_t)st + 1u, t);
-    say_as(LANE_NAME[r], 0, 0);
+    say_as(LANE_NAME[(unsigned)r < PAT_ROWS ? r : 0], 0, 0);
     if (ann_on()) {
         sp_n = 0;
         sp_buf[0] = 0;
