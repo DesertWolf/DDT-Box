@@ -23,12 +23,12 @@
  *   basswatch                    (the BASS lane) the bass's notes counted from here, read from the note-ons the engine
  *                                sends for them (expect basshits, bassmask, bassoutside, bassoct, basslo, basshi;
  *                                basslane, stablane: the screen's bass and stab rows, as the engine exports them)
- *   revwatch                     (the look) the plate reverb's level watched from here, x100 - what the dust wall's
- *                                heat shimmer is driven by (expect rev, revmax, revpeakms, revmin)
- *   revstats                     print that watched window as it stands
- *   revshot FILE.png [THRESH]    (the look) the wall at its most shimmering: the picture a frame after the level
+ *   revwatch                     (the look) the Dub page's Reverb knob watched from here, x100 of its full turn -
+ *                                what the dust wall's heat shimmer is driven by (expect rev, revmax, revpeakms, revmin)
+ *   revstats                     print that watched window as it stands, with the shimmer's px it gives
+ *   revshot FILE.png [THRESH]    (the look) the wall at its most shimmering: the picture a frame after the knob
  *                                (x100, 40 by default) rises to THRESH; revdry FILE.png [THRESH] the same as it
- *                                falls back to THRESH (0 by default: the reverb clean out)
+ *                                falls back to THRESH (0 by default: the Reverb clean out)
  *   shot FILE.png                save the screen
  *   storescreen N                the project saved with the piece's view N, as a 1.4.0 build with six views would
  *   leds                         print the lit buttons and keys
@@ -773,23 +773,28 @@ static void duck_poll(void)                      /* (each ms of the run) */
         duck_on = 0;
     }
 }
-/* (the look) revwatch / revstats / revshot / revdry: the dust wall's heat shimmer - the engine's own en_rev, its
- * plate's output level eased a chunk at a time, x100 here: read for the screen and for this probe, the engine
- * untouched. revwatch opens a window of the level from here (expect rev: now, x100; revmax: the fullest it got in
- * the window, revpeakms when, revmin: the emptiest); revstats prints that window as it stands, here. revshot FILE
- * [THRESH]: one picture of the wall as the shimmer reaches THRESH (x100, 40 by default: the level rising to it),
- * revdry FILE [THRESH]: the same as it falls back to THRESH (0 by default: the reverb clean out) - both armed from
- * the line and fired a frame after the crossing, so the wall on the picture wobbles at the level it reports */
+/* (the look) revwatch / revstats / revshot / revdry: the dust wall's heat shimmer - the Dub page's Reverb knob
+ * (proj.par[P_REVERB], VIEW_KNOB[V_SPACE][3]), the shimmer's own source now, x100 of its full turn here (0 .. 100):
+ * read off the page and the project, the engine untouched - it has no reverb level to give (its own read of the
+ * plate, en_rev, came out dry on the device and is gone). revwatch opens a window of it from here (expect rev: now,
+ * x100; revmax: the fullest it got in the window, revpeakms when, revmin: the emptiest); revstats prints that window
+ * as it stands, here, with the shimmer's px its own shim_amp would give. revshot FILE [THRESH]: one picture of the
+ * wall as the shimmer reaches THRESH (x100, 40 by default: the knob turning up to it), revdry FILE [THRESH]: the same
+ * as it falls back to THRESH (0 by default: the Reverb clean out) - both armed from the line and fired a frame after
+ * the crossing, so the wall on the picture wobbles at the level it reports */
 static int rev_watch, rev_pk, rev_tr, rev_pk_ms, rev_min_ms, rev_now_ms, rev_shot, rev_dir, rev_thr, rev_seen;
 static char rev_f[256];
 static int rev_now(void)
 {
-    float e = en_rev;
-    if (e > 1.0f)
-        e = 1.0f;
-    else if (e < 0.0f)
-        e = 0.0f;
-    return (int)(e * 100.0f + 0.5f);
+    const en_param_t *pi = en_param_info(P_REVERB);
+    int r = proj.par[P_REVERB];
+    if (r < pi->lo)
+        r = pi->lo;
+    else if (r > pi->hi)
+        r = pi->hi;
+    if (pi->hi <= pi->lo)
+        return 0;
+    return (int)((float)(r - pi->lo) * 100.0f / (float)(pi->hi - pi->lo) + 0.5f);
 }
 static void rev_poll(void)                       /* (each ms of the run) */
 {
@@ -812,11 +817,12 @@ static void rev_poll(void)                       /* (each ms of the run) */
         png_write(rev_f);
         printf("  %s: %s at %u ms (reverb %d, fullest %d at %d ms, emptiest %d, the shimmer %d px)\n",
                rev_dir > 0 ? "revshot" : "revdry", rev_f, now_ms, v, rev_pk, rev_pk_ms, rev_tr,
-               (int)(SHIM_AMP * (float)v * 0.01f + 0.5f));
+               (int)(SHIM_AMP * (float)v * 0.01f + 0.5f));   /* (the px shim_amp gives at that turn of the knob) */
         rev_shot = 0;
     }
 }
-static void rev_stats(void)                      /* (the look: revstats, the window as it stands) */
+static void rev_stats(void)                      /* (the look: revstats, the window as it stands: the shimmer's px the
+                                                  * same way shim_amp has it, over the window's emptiest and fullest) */
 {
     printf("  revstats: reverb %d now, fullest %d at %d ms, emptiest %d at %d ms (the shimmer %d .. %d px)\n",
            rev_now_ms, rev_pk, rev_pk_ms, rev_tr, rev_min_ms,
@@ -1601,7 +1607,8 @@ static int expect(const char *what, const char *val)
         got = (int)en_nev_w;
     else if (!strcmp(what, "duck"))               /* (the look) the kick's duck now, x100: the engine's own envelope */
         got = duck_now();
-    else if (!strcmp(what, "rev"))                /* (the look) the plate reverb's level now, x100: the engine's own */
+    else if (!strcmp(what, "rev"))                /* (the look) the Reverb knob now, x100 of its turn: the shimmer's
+                                                  * own source */
         got = rev_now();
     else if (!strcmp(what, "revmax"))             /* (revwatch's window: the fullest it was, x100) */
         got = rev_pk;
