@@ -3520,33 +3520,38 @@ static uint32_t dust_hash(uint32_t x)                  /* (one grain's own: the 
     x ^= x >> 16;
     return x;
 }
-/* the heat shimmer: the air over the storm wobbling sideways with the plate reverb - the engine's own en_rev (its
- * output's level, eased a chunk at a time: amb.c), read once a frame here and nothing in the engine touched. A row's
- * offset is sin(phase + y * SHIM_K) px: its size whole px - nought with the reverb shut, one px at the plate's
+/* the heat shimmer: the air over the storm wobbling sideways with the plate reverb - the Dub page's own Reverb knob
+ * (proj.par[P_REVERB], read once a frame here and nothing in the engine touched: the engine's own read of the plate
+ * came out dry on the device, so the shimmer takes the knob that drives the plate). A row's
+ * offset is sin(phase + y * SHIM_K) px: its size whole px - nought with the reverb shut, one px at the knob's
  * half, two at its fullest; the phase creeps round once every SHIM_T ms - a lazy haze, not a jitter - and every
  * row's own comes from the time and its place alone (never frand()), the same for the whole of a row. One per row
  * for the wall (the rows of its runs that wobble alike go into one rect, so with the plate dry it draws exactly as
  * it did) and one per grain for the puffs. HABOOB_DUST 0: no shimmer at all - its amp is nought, and the wall it
  * drives is not drawn */
-#define SHIM_AMP (HABOOB_DUST ? 2 : 0)             /* px at the plate's fullest: whole px, the finest the screen has
-                                                  * (nought at once with HABOOB_DUST 0: the air is still) */
+#define SHIM_AMP (HABOOB_DUST ? 2 : 0)             /* px at the Reverb knob's fullest: whole px, the finest the
+                                                  * screen has (nought at once with HABOOB_DUST 0: the air is still) */
 #define SHIM_K 0.3f                                /* radians a row: a wave a score of px tall, so the wall bends as
                                                   * it sways and the dust above it waves through it */
 #define SHIM_T 2000u                               /* ms the wave takes to creep past (heat, never jitter) - its own
                                                   * step in the picture's signature lands on the storm's drift's: 125 */
 #define SHIM_PH 16                                 /* the picture's own signature: the wave in sixteen steps of its
                                                   * cycle, and its size in px above those */
-static float shim_amp(void)                        /* the shimmer's size now: 0, 1 or 2 px */
+static float shim_amp(void)                        /* the shimmer's size now: 0, 1 or 2 px - the Reverb knob's own
+                                                  * turn, from the page that sets it and not off the engine */
 {
-    float e = en_rev;
-    if (e < 0.0f)
-        e = 0.0f;
-    else if (e > 1.0f)
-        e = 1.0f;
-    e *= (float)SHIM_AMP;
-    return (float)((int)(e + 0.5f));               /* (whole px: under half a px nothing here can move at all, so the
-                                                  * plate's own faint loop with its reverb shut is nought - and a
-                                                  * nought shimmer costs the picture no redraws whatever) */
+    const en_param_t *pi = en_param_info(P_REVERB); /* (the Dub page's REVERB: VIEW_KNOB[V_SPACE][3], 0 .. 100) */
+    int r = proj.par[P_REVERB];
+    float m = (float)(pi->hi - pi->lo);
+    if (m <= 0.0f)
+        return 0.0f;
+    if (r < pi->lo)
+        r = pi->lo;
+    else if (r > pi->hi)
+        r = pi->hi;
+    return (float)((int)((float)(r - pi->lo) * (float)SHIM_AMP / m + 0.5f));   /* (whole px: under half a px nothing
+                                                  * here can move at all, so the knob shut is nought - and a nought
+                                                  * shimmer costs the picture no redraws whatever) */
 }
 static int shim_dx(uint32_t now, int y, float amp) /* a row's wobble, whole px: the time and the row, nothing else */
 {
@@ -3739,7 +3744,7 @@ static int draw_ripples(uint32_t now)           /* 1: something still moves */
     int i, live = 0, left = DUST_MAX;
 #if HABOOB_DUST
     const float amp = en_playing ? shim_amp() : 0.0f;   /* (the shimmer's size, once a frame: one reading of the
-                                                  * engine's reverb level for the whole picture - and nought stopped,
+                                                  * Reverb knob for the whole picture - and nought stopped,
                                                   * the very way the picture's signature has it, so the grains a wave
                                                   * moves are drawn on the frame that moved them) */
 #endif
