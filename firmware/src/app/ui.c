@@ -1582,12 +1582,13 @@ static void pattern_key(uint32_t key, uint32_t keys)
     for (m = 0; m < 16; m++)
         keys &= ~(1u << STEP_KEY[m]);
     black = keys;
-    if (!proj.par[P_DMODE]) {                    /* the first edit: Auto's pattern, taken over - every engine lane's
-                                                  * (the clap's too, which the page has no row for: it plays on as Auto
-                                                  * played it; the bass's its Auto bar, as the stabs' their own) */
+    if (!proj.par[P_DMODE]) {                    /* the first edit: Auto's pattern, taken over - every engine lane's but
+                                                  * the clap's, which is emptied: the page has no row for it, so nothing
+                                                  * could be edited there (the bass's its Auto bar, as the stabs' their
+                                                  * own) */
         int k;
         for (k = 0; k < EN_NPLANE; k++)
-            knob_set(DPAT_PARAM(k), (int)(int16_t)(uint16_t)auto_steps(k));
+            knob_set(DPAT_PARAM(k), k == 4 ? 0 : (int)(int16_t)(uint16_t)auto_steps(k));
         knob_set(P_DMODE, 1);
     }
     m = (uint32_t)(uint16_t)proj.par[DPAT_PARAM(d)];
