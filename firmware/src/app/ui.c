@@ -3678,7 +3678,9 @@ static void draw_dust_wall(uint32_t now)
     const float br = en_playing ? 1.0f - WALL_FLOOR * fm_minf(en_duck, 1.0f) : 0.0f;   /* 1.0 open .. 0.30 flat out */
     const int dim = en_playing ? 16 : WALL_DIM;                  /* (stopped: the settled band's dimmer tones) */
     const float amp = en_playing ? shim_amp() : 0.0f;            /* (stopped: the air over settled dust is still) */
-    int hs[WALL_W], tol = 1, x0, x, r, dxv[WALL_H], bands[WALL_H + 1], j, h;
+    static int hs[WALL_W];                       /* (the columns' heights: kept off the stack - about a KILOBYTE a
+                                                  * frame would otherwise be spent laying down and throwing away) */
+    int tol = 1, x0, x, r, dxv[WALL_H], bands[WALL_H + 1], j, h;
     for (x = 0; x < WALL_W; x++)
         hs[x] = en_playing ? wall_col(x, sh, br) : WALL_SETTLE;   /* (stopped: the whole band flat and low) */
     for (j = 0; j < WALL_H; j++)                 /* (the wobble once for each row of the picture it covers, whatever
