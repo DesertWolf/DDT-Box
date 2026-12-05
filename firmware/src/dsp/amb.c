@@ -806,7 +806,7 @@ volatile uint8_t en_pad_note[EN_NPAD];
 volatile float en_pad_amp[EN_NPAD];
 volatile uint8_t en_section, en_phrase_bar;
 volatile uint32_t en_stab_pat, en_throws, en_stabs;
-volatile float en_stab_vel, en_echo_ms, en_echo_g, en_echo_in, en_duck, en_rev;
+volatile float en_stab_vel, en_echo_ms, en_echo_g, en_echo_in, en_duck;
 volatile uint8_t en_stab_thrown;
 volatile uint16_t en_lane[6];
 volatile float en_bass_gate = 3.0f;
@@ -3312,9 +3312,6 @@ static dl_t dl[L_N];
 static float pl_bw, pl_damp_l, pl_damp_r, pl_decay = 0.5f, pl_decay_t = 0.5f, pl_dd2 = 0.5f, lfo_s, lfo_c = 1.0f;
 static float pl_acc, pl_ol, pl_or;               /* (the plate at half the rate: the last input, its last output) */
 static uint32_t pl_ph;
-static float pl_lev;                             /* (the screen's: the plate's output as it last ran - the mean of its
-                                                  * |0.5*(wl+wr)| over a chunk, read once a chunk by control, for the
-                                                  * heat shimmer; never heard: nothing here is fed back to it) */
 
 static inline float tap(const dl_t *d, int k)
 {
@@ -6316,7 +6313,7 @@ static float ms_lp1, ms_lp2;                     /* the side's lows (mono below 
 static void render_chunk(int32_t *out, uint32_t n, float gain)
 {
     uint32_t j;
-    float epk, mpk[EN_NMETER] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, dlo = 1.0f, dlob = 1.0f, msq = 0.0f, rabs = 0.0f;
+    float epk, mpk[EN_NMETER] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, dlo = 1.0f, dlob = 1.0f, msq = 0.0f;
     const float rg = rev_send * rev_in_gain * (1.0f - 0.2f * arcm);
     /* (the cloud listens as if Reverb were at 63 at least, so Cloud works with little reverb too) */
     const float cl_in = rev_send > 0.0001f ? fm_maxf(rev_send, 0.4f) / rev_send : 0.0f;
@@ -6440,7 +6437,6 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
             }
         }
         pl_back = 0.5f * (wl + wr);
-        rabs += fm_fabsf(pl_back);               /* (the plate's level for the screen: its own sum, heard by nothing) */
         cl *= 1.0f + 9.0f * fx_cf;               /* (Freeze: the held cloud brought forward) */
         cr *= 1.0f + 9.0f * fx_cf;
         l = mixl[j] * dry + 1.2f * el + 1.1f * wl + 1.4f * cl;   /* (1.3.0: the Echoplex's taps out) */
@@ -6523,7 +6519,6 @@ static void render_chunk(int32_t *out, uint32_t n, float gain)
         }
     }
     PROF_E(11, p11);
-    pl_lev = rabs * (1.0f / (float)n);          /* (what the plate put out over this chunk, its mean magnitude) */
     en_echo_pk = epk;
     tr_level(msq, n);
     {   /* (the meters: in the output's units, the parts' with the master's gain; each the highest since taken) */
@@ -6613,10 +6608,6 @@ static void control(uint32_t n)                 /* once a chunk: the slow things
     en_echo_g = en_frozen || tr_frz ? 1.0f : fm_minf(echo_fb + 0.12f * perf_echo, fb_cap) * 0.82f;
     en_echo_in = echo_send + (1.0f - echo_send) * perf_echo;
     en_duck = duck_d * (duck_depth > 0.0f ? 1.0f : 0.0f);
-    en_rev += (fm_clampf(pl_lev * 128.0f, 0.0f, 1.0f) - en_rev) * fm_minf((float)n / (0.45f * EN_SR), 1.0f);
-                                                  /* (the plate's level as the screen has it: 0 .. 1, eased over ~0.45 s
-                                                  * so a long tail glows on after the strike; only ever read out -
-                                                  * nothing here feeds back to the audio) */
     cl_dens = cloud_amt > 0.0f ? fm_clampf(0.25f + 0.5f * cloud_amt + 0.3f * arcm, 0.05f, 1.0f) : 0.0f;
     if (fx_cf > 0.01f)                          /* (Freeze: the grains thick, even at Cloud 0) */
         cl_dens = fm_maxf(cl_dens, fx_cf);
