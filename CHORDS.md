@@ -250,3 +250,63 @@ The engine owns them; the UI mirrors them.
 - `en_mute()` `amb.c:777` posts `C_MUTE` with an 8-bit mask; the Arrangement page's white keys mute/solo the parts (`ui.c`'s strip/PERF path, `PERF_KEY`/`PERF_BPART` `ui.c:1170-1340`), a black key held throws that part into the echo. `en_perf()` `amb.c:778` carries the 16-bit throw/pings map. These are *performance* states, not saved settings, and they override a lane's presence the same way the section's `lay_*` flags do.
 - `en_panic()` `amb.c:771` (`C_PANIC`) stops notes now; `en_play()` `amb.c:767` (`C_PLAY`) starts/stops the grid; a stop resets the song place (`amb.c:4748-4752`), `regrow()` (`amb.c:4309`) reshakes chord, loops, patterns and sections together (called by `C_REGROW` `amb.c:4787`, the shake gesture, and a new piece).
 
+
+
+## 5. What the 27 keys and the buttons do while playing
+
+### One dispatcher, five mutually exclusive jobs (`input()`, `ui.c:2492-2519`)
+
+Keys are read as a bitmap change (`ch = keys ^ ui.keys`) and each changed key goes through this chain, first match wins:
+
+1. `REC` held and the key went down, or a key letting go while the FX grid is up -> `fx_key()` (`ui.c:2498-2501`).
+2. `REC` still held -> **every other key does nothing** (`ui.c:2502-2503`).
+3. `ui.view == V_PAT && !ui.perf` -> `pattern_key()` (`ui.c:2504-2507`).
+4. `ui.view == V_CHORDS && !ui.perf` -> `slot_key()` (`ui.c:2508-2511`).
+5. `ui.perf` -> `perf_key()`; otherwise -> `toggle_note((5u + i) % 12u)`, "key 0 is F3" (`ui.c:2512-2517`).
+
+### Job 5 first, because it is the surprising one: the keys are the scale editor
+
+- On every page that is not Pattern, Chords or PERFORM - the Chord, Pings, Bass, Drums, Noise and their sound pages, Form, Mix, Filter, Delay, Reverb, Space, the Walk page, Key, Dub, Song - **a key press puts that note in or out of the scale** (`toggle_note()` `ui.c:1080`, called at `ui.c:2516-2517`).
+- MIDI note-on on channel 1 from the USB or TRS jack does exactly the same (`midi_in()` `ui.c:1902-1908`); MIDI CCs turn knobs (`cc_in()`, `CC_MAP`), clock/start/stop/continue drive the grid (`en_clock()` `ui.c:1904-1905`).
+- Consequence for chords: the scale is what the walk's chords and the pool's picks are drawn from, so playing the keys during a piece re-shapes what Endless and the walk can produce - but it never rewrites a written slot, and it never changes the key/root itself.
+- There is **no page today where the keys are free**.
+
+### Job 2: the FX grid under REC
+
+- `FX_KEY[16]` is the complete set of 16 white keys (`ui.c:1429`), one per effect (`EN_FX_*`, `EN_NFX` 16, `amb.h:296-297`), held as long as the key is (`fx_key()` `ui.c:1432-1446`).
+- The grid appears when REC is held `>= GRID_HOLD` 300u (`ui.c:1430-1431`); a key still releases after REC is let go (`ui.c:2499-2500`), and REC's release is deliberately marked used so it does not also become a dub hold (`ui.c:1441`).
+- The effects sent to the engine are the grid's, PERFORM's and the cues' together: `en_fx(ui.fx | ui.pfx | cue.fx)` (`perf_fx_send()` `ui.c:1232`).
+- Black keys are dead under REC.
+
+### Job 3: the Pattern page (`V_PAT`)
+
+- The 16 white keys are the selected lane's 16 steps, in the panel's order: `STEP_KEY[] = {0,2,4,6,7,9,11,12,14,16,18,19,21,23,24,26}` (`ui.c:1556`), so they read as a keyboard, not as a row of 16 buttons; a black key held together with a white key sets that step's **accent** (`ui.c:1591-1601`), and a black key alone does nothing.
+- Row and chance are knobs: `K_LANE` walks the six rows, `K_LCH` 0..100 the per-step chance (`knob_range()` `ui.c:811-812`).
+- The first key press is also the mode switch: all six lanes are copied from what is playing (`auto_steps()` `ui.c:1564-1566`), the clap lane is emptied, `P_DMODE` goes to Pattern (`ui.c:1581-1589`).
+
+### Job 4: the Chords page (`V_CHORDS`)
+
+- `slot_key(i)` writes the selected slot's root, key 0 = F3 = pitch class 5 (see section 3): a walked slot becomes yours with its kind and type kept, a gap becomes a minor chord.
+
+### Job 1: PERFORM (`ui.perf`, the Arrangement page) - the fullest key map
+
+`PERF_KEY[]` (`ui.c:1174-1177`), `PERF_NAME[]` (`ui.c:1178`), `perf_key()` (`ui.c:1276-1345`):
+
+| Keys | Names | Tap | Held |
+|---|---|---|---|
+| white 0,2,4,6,7,9 | CHORD PINGS BASS KICK HATS NOISE | mute on/off (`ui.c:1326-1337`) | the part's channel strip page `V_STRIP` (`strip_tick()` `ui.c:1383`, `STRIP_HOLD`) |
+| white 14,16,18,19 | OPEN SHUT DROP ECHO | - | a move, while held: `EN_PF_OPEN`, `EN_PF_CLOSE`, `EN_PF_KICKDROP`, `EN_PF_ECHO` (`PERF_MBIT` `ui.c:1178`, `perf_send()` `ui.c:1233`) |
+| white 21,23,24,26 | TIME X2 FREEZE TAPE STOP STUTTER | - | an effect, while held (`PERF_FX[] = {1,10,2,12}` `ui.c:1179`, into `ui.pfx`) |
+| black 1,3,5,8,10 | CHORD PINGS BASS HATS KICK | its part soloed (`perf_solo()` `ui.c:1213-1241`; `PERF_BPART[] = {0,1,2,4,3}` `ui.c:1180` - the kick last, "the noise's before: the user's") | its part thrown into the echo (`perf_throw()` `ui.c:1242-1252`, `EN_PF_THROW/PTHROW/BTHROW/HATTHROW/KTHROW`) |
+| black 17,20,22,25 | WAIL WHOOP HI-LO LASER | the siren's short figure (`EN_SIR_TAP`: "one bar", "a burst of whoops", "a bar of swaps", "one drop") | the slow version, its rate a knob (`perf_siren()` `ui.c:1253-1279`, `V_SIREN`, `strip_tick`) |
+| **white 11 (E4), white 12 (F4), black 13, black 15** | - | **nothing** | **nothing** |
+
+- Mutes and solos are one mask: `en_mute(ui.mutes | (ui.solo ? 0x3Fu & ~ui.solo : 0u))` (`perf_mutes()` `ui.c:1196-1199`, `EN_M_*` `amb.h:235`).
+- A black key's meaning is decided by how long it is held: `strip_tick()` starts the throw at `STRIP_HOLD` (`ui.c:1385-1388`), and the release solos only if no throw began (`ui.c:1295-1300`).
+- `perf_set()` `ui.c:1390-1405`: entering PERFORM remembers the page you came from; leaving it drops the held moves (`ui.moves = 0`) but **keeps the mutes**. Any page's button leaves PERFORM (`ui.c:1632-1637`).
+
+### The 14 buttons and the 6 encoders (`plat.h:21-22`)
+
+- Buttons: `FX SEL ENV LFO EDIT GLO HOME SAVE ARP SEQ PLAY REC OCT- OCT+`. The seven primary pages each have one - HOME **Form**, ENV **Chord**, ARP **Pings**, LFO **Bass**, SEQ **Drums**, FX **Dub**, GLO **Setup** (`VIEW_BTN` `ui.c:60`, `VIEW_NAME` `ui.c:54-58`); pressed again from its own page a button opens a second one: from Form, HOME = **Song**, again = **Key**, again = back (`ui.c:1665-1669`); from Dub, FX = **Echo**; from Setup, GLO = **Set** (`ui.c:1670-1673`); a layer's button pressed again on its page goes down its chain - the chord's: sound, Chord filter, FM, Chord LFO, back (`ui.c:1641-1659`), the drums': Kick sound, **Hats**, **Pattern**, back (`ui.c:1654-1657`), the noise's: sound, space, LFO (`ui.c:55-58`); on a page with no button of its own (`B_NONE`, `ui.c:60-64`) the way out is the button of its parent page, or EDIT/SELECT. PLAY is the transport on the press (`ui.c:2432`, `ui.c:1688-1710`), and HOME held + PLAY asks the **outro from the next phrase** in any Song mode, again to leave it (`ui.c:1689-1702`); SELECT also enters PERFORM (`ui.c:1680-1686`). HOME held with no turn for `SHAKE_HOLD` = **Shake Everything** (`ui.c:2473-2486`, `en_regrow()`); HOME + SELECT encoder = tempo (`ui.c:2522-2533`); SEL held half a second = Lock (`lock_toggle()` `ui.c:1200-1207`); EDIT's tap / 500 ms / 1500 ms = page / next chord / new chords (section 3); REC = the FX grid, its release a dub hold; SAVE = save, held `RESET_HOLD` 1500u = the piece back to its recipe (`ui.c:1915`); OCT- / OCT+ = the page's layer level -5/+5 and its mute (`ui.c:10-11`, `ui.c:149-157`).
+- Encoders: `EN_SELECT` (the DJ filter on every page, tempo under HOME), `EN_ALGO` (a layer's voice, the Chords page's walk, elsewhere the screen), `EN_PRESET`, `EN_K1..EN_K4` - the four knobs whose roles change per page (`VIEW_KNOB[NVIEWS][4]` `ui.c:206+`).
+
