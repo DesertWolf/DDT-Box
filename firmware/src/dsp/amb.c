@@ -2825,6 +2825,10 @@ EN_COLD static int section_pick(void)
 {
     const int mv = par[P_MOTION];                /* (the zones in whole steps: 40 Sections' first, 70 Breaks') */
     float r = frand(), m, mb;
+    if (hands_on())
+        return SEC_FULL;                         /* (the Hands switch: Full only, the parts as the piece wrote them - no
+                                                  * Groove, Thin or Break drawn, and a section the piece is already in
+                                                  * leaves at the next barline the same way Lock leaves it) */
     if (mv < 40)
         return SEC_FULL;
     mb = (float)(mv > 70 ? mv - 70 : 0) * (1.0f / 30.0f);   /* (Breaks: 0 at 70, 1 at 100) */
