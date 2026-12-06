@@ -3015,7 +3015,9 @@ EN_COLD static void bar_start(void)
         const int main = song_ph == EN_SG_OFF || song_ph == EN_SG_MAIN;
         if (kd_left)
             kd_left--;
-        if (motion <= 0.0f || !lay_kick || !main)
+        if (motion <= 0.0f || !lay_kick || !main || hands_on())   /* (the Hands switch: Motion's drop-outs rest - the
+                                         * kick on its line every bar, en_pulse_rest and en_mo_kick saying so, and the
+                                         * bar's own fill below) */
             kd_left = 0;
         else if (!kd_left && pb >= 1 && pb <= 6 && bar >= 16u && !lock && !en_frozen && kick_shape != KS_NONE &&
                  (sec == SEC_FULL || sec == SEC_GROOVE) &&
@@ -3034,7 +3036,9 @@ EN_COLD static void bar_start(void)
         /* the last bar before the kick: a fill (the kick drops out halfway, the last stab is thrown) */
         /* (the classics pass: under Motion 40 none, the kick never leaving; then into or out of a change, or now and
          * then as Motion rises) */
-        if (sec_next != SEC_BREAK && (sec == SEC_BREAK || (par[P_MOTION] >= 40 && (sec_next != sec ||
+        if (!hands_on() && sec_next != SEC_BREAK && (sec == SEC_BREAK || (par[P_MOTION] >= 40 && (sec_next != sec ||   /* (the
+                                                         * Hands switch: no fill - neither its drop-out halfway nor its
+                                                         * thrown last stab, which is also gate 4's throw's way in) */
                                                                              frand() < 0.5f * (motion - 0.4f)))))
             fill = 1;
         /* (the variety study: Energy no longer pins the section, Motion's at any Energy; Energy far up keeps a
@@ -3052,9 +3056,11 @@ EN_COLD static void bar_start(void)
             /* (1.4.0: the kick's hold the drums' amount's, the plan's the bass's: Vary and each one's trim) */
             const float ed = fm_minf(ev_of(VY_DRUMS), 1.0f), eb = ev_of(VY_BASS);
             const int hold = 2 + (int)(4.0f * (1.0f - ed)), holdb = 2 + (int)(4.0f * (1.0f - fm_minf(eb, 1.0f)));
-            kick_next = lock ? kick_shape : ((ph_age + 1 >= hold && ed > 0.0f) || sec_next != sec) ? (uint8_t)kick_draw(sec_next) : kick_shape;   /* (format 29:
+            kick_next = (lock || hands_on()) ? kick_shape : ((ph_age + 1 >= hold && ed > 0.0f) || sec_next != sec) ? (uint8_t)kick_draw(sec_next) : kick_shape;   /* (format 29:
                                                   * the drums' amount 0, Vary 0 or Hold: the kick kept; a section
-                                                  * still draws its own) */
+                                                  * still draws its own - and now so does the Hands switch, whose kick
+                                                  * comes only from the kick's Density knob (kick_now), a hand action
+                                                  * that lands either way) */
             ph_new_next = (uint8_t)(!lock && !hands_on() && eb > 0.0f && ph_age + 1 >= holdb && ph_u() < 0.2f + 0.6f * eb);   /* (the
                                                   * Hands switch: none decided, so none is coming and the bar's own plan
                                                   * is the phrase's as drawn - en_change_next saying so is gate 6's, by

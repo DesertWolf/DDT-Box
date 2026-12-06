@@ -1785,6 +1785,12 @@ static int expect(const char *what, const char *val)
         got = en_lane[5];
     else if (!strcmp(what, "stablane"))          /* ... and its stab row (en_lane[0]) */
         got = en_lane[0];
+    else if (!strcmp(what, "kickout"))           /* the kick out this bar (en_mo_kick: Motion's drop-out, or a fill's) */
+        got = (int)en_mo_kick;
+    else if (!strcmp(what, "kickdrops"))         /* ... and how many drop-outs there have been (en_mo_count[EN_MO_KICK]) */
+        got = (int)en_mo_count[EN_MO_KICK];
+    else if (!strcmp(what, "nextchange"))        /* a change said to be coming (en_change_next: 1 the plan, 2 the kick, 4 the section) */
+        got = (int)en_change_next;
     else if (!strncmp(what, "par", 3)) {        /* parN: parameter N (amb.h P_*) */
         int k = atoi(what + 3);
         if (k < 0 || k >= P_NPARAMS) {
