@@ -209,3 +209,24 @@ expect piece 1
 expect par170 0
 expect par172 100
 expect par175 100
+# (the Hands switch) a WORK as the build before it wrote it (tests/host/work-format39.dub1: the host at dd5fa13, 176
+# parameters, the playing piece's bass lane its steps 4369, its accents 16, its chance 60): read as today's (177) -
+# lane 6's three as the page left them, and Hands 0 everywhere, the playing piece and the pieces never changed alike
+# (a 39 save has no Hands, so it comes from each piece's recipe, whose last value is 0: nothing generative is stopped
+# by the upgrade)
+dub1in tests/host/work-format39.dub1
+expect format 40
+expect piece 0
+expect par105 1
+expect par173 4369
+expect par174 16
+expect par175 60
+expect par176 0
+# (a piece never changed: its recipe's bass lane, and its new Hands off)
+turn PRESET 1
+wait 300
+expect piece 1
+expect par173 0
+expect par174 0
+expect par175 100
+expect par176 0

@@ -4715,10 +4715,14 @@ static void macro(int i, int v)
 }
 
 /* (1.4.0, the FM-1's peaks: a piece change was every parameter and the regrow in one block, the peak to 100%) the
- * commands a block takes, by their weight: a parameter 1, a regrow DRAIN_REGROW; the rest wait for the next block, in
- * order (a piece's ~170 in about seven blocks, 40 ms: unheard). Only a piece is spread (more than DRAIN_BURST waiting
- * while playing, a regrow among them), until the queue is empty; a knob's, a nudge's, a few at once, as ever; resting,
- * all at once (nothing to hear, and a piece set up before PLAY plays from its first sample as before) */
+ * commands a block takes, by their weight: a parameter 1, a regrow DRAIN_REGROW, the Hands switch none (format 40: it
+ * is a value among the piece's that moves no sound itself, and a piece's 177 must spread over the blocks its 176 did -
+ * 176 filled the seventh block to 27 of its 28, its regrow the last thing in it, so a charged 177th fills the block
+ * exactly and the regrow waits for the eighth, the piece's pattern starting on another sixteenth: a Hands-off piece's
+ * audio not the same as it was); the rest wait for the next block, in order (a piece's ~170 in about seven blocks,
+ * 40 ms: unheard). Only a piece is spread (more than DRAIN_BURST waiting while playing, a regrow among them), until
+ * the queue is empty; a knob's, a nudge's, a few at once, as ever; resting, all at once (nothing to hear, and a piece
+ * set up before PLAY plays from its first sample as before) */
 #define DRAIN_BUDGET 28
 #define DRAIN_REGROW 10
 #define DRAIN_BURST 64
@@ -4737,7 +4741,7 @@ EN_COLD static void drain(void)
         int a = (int)(c >> 16 & 0xFFu), b = (int)(int16_t)(c & 0xFFFFu);
         BARRIER();
         q_r++;
-        budget -= (c >> 24) == C_REGROW ? DRAIN_REGROW : 1;
+        budget -= (c >> 24) == C_REGROW ? DRAIN_REGROW : (c >> 24) == C_SET && a == P_HANDS ? 0 : 1;   /* (the switch: free, above) */
         switch (c >> 24) {
         case C_SET:
             if (a < P_NPARAMS)
