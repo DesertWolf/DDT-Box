@@ -1,0 +1,198 @@
+# (the chord jump: the engine's piece, no page yet) C_JUMP in the command queue and en_jump(k) (firmware/src/dsp/amb.c,
+# the Hands plan's piece 2). There is no page to say it from yet, so the scenario says it as that page would - through
+# the host's jump K, en_jump(K) direct - and reads what it left waiting with expect jumpnext (en_jump_next, the slot a
+# page would show as the chord coming). The Hands switch has no page yet either, so its on and its off come through
+# eset N V: a parameter into the engine's own queue, as a page's knob or a cue's ride puts one. Piece 0 (Basic,
+# F Dorian, 122), Endless, its walk's eight - the degrees 1, 4, 5, 1, 4, 5, 3, 2 (one up), none written, sounding F,
+# Bb, C, F, Bb, C, Ab, Gm - and Change at its shortest (2 bars), so that without the Hands switch Endless would have
+# these eight moving every two bars. Six things here: one said while resting sounds at once; one said mid-bar sounds on
+# the next barline, not on this bar and not a bar late; two said in one bar, the second saying the first off; one said
+# for a gap saying nothing at all (the chord before it holds, its wait gone with the saying); one said just before a
+# stop and a play-again gone with the restart rather than landing on the new run's first barline; and jumps make
+# nothing - the eight slots as they were, no shift up a slot, nothing walked, nothing written - until the switch is
+# let go, and then they move.
+listen
+wait 3000
+expect playing 1                       # (the FM-1 boots playing: let go of it, and set the piece up before it starts again)
+tap PLAY
+wait 400
+expect playing 0
+eset 6 0                               # (the Chords page's Change) its shortest: 2 bars
+eset 176 1                             # Hands on (gate 1's: a bar held is a bar not counted)
+wait 500
+expect epar6 0
+expect epar176 1
+expect epar64 1
+expect epar65 4
+expect epar66 5
+expect epar67 1
+expect epar68 4
+expect epar69 5
+expect epar70 3
+expect epar71 2
+expect epar72 0
+expect epar73 0
+# (said while resting) it sounds at once, as a next does: nothing to wait for, and its wait clear with it. Slot 6, C
+jump 5
+wait 300
+expect progpos 5
+expect jumpnext -1
+expect chordroot 0
+# (said mid-bar while playing) it sounds on the next barline: not on this bar, and not a bar late. To slot 2, Bb
+tap PLAY
+wait 300
+expect playing 1
+expect progpos 5
+expect chordroot 0
+bar 1
+wait 400                               # (bar 1's downbeat worked: we are in the bar, with room before the next)
+expect sixteenths <32
+jump 1
+wait 100
+expect jumpnext 1
+expect progpos 5
+expect chordroot 0
+expect sixteenths <32
+wait 300
+expect jumpnext 1
+expect progpos 5
+expect chordroot 0
+expect sixteenths <32
+bar 2
+wait 200                               # (bar 2's downbeat worked: the slot it was said for sounds here, and only here)
+expect progpos 1
+expect jumpnext -1
+expect chordroot 10
+expect sixteenths <48
+# (two said in one bar) the second says the first off: slot 4 a bar into bar 2, then slot 7 - and slot 7 is what sounds
+jump 3
+wait 100
+expect jumpnext 3
+expect progpos 1
+expect chordroot 10
+jump 6
+wait 100
+expect jumpnext 6
+expect progpos 1
+expect chordroot 10
+expect sixteenths <48
+bar 3
+wait 200
+expect progpos 6
+expect jumpnext -1
+expect chordroot 8
+expect sixteenths <64
+# (the same hand every bar) slot 8, Gm; slot 1, F; slot 5, Bb
+bar 3
+wait 300
+jump 7
+bar 4
+wait 200
+expect progpos 7
+expect jumpnext -1
+expect chordroot 7
+jump 0
+bar 5
+wait 200
+expect progpos 0
+expect chordroot 5
+jump 4
+bar 6
+wait 200
+expect progpos 4
+expect chordroot 10
+# (jumps make nothing) six jumps, six bars, Endless, Change 2 bars, the switch on: the eight as they were - no slot
+# shifted up, no degree walked, nothing written, none of them the jump's doing
+expect epar64 1
+expect epar65 4
+expect epar66 5
+expect epar67 1
+expect epar68 4
+expect epar69 5
+expect epar70 3
+expect epar71 2
+expect epar72 0
+expect epar73 0
+expect epar74 0
+expect epar75 0
+expect epar76 0
+expect epar77 0
+expect epar78 0
+expect epar79 0
+# (said for a gap) slot 3 emptied: a jump to it is a jump to nowhere. The chord before it holds - this bar, the bar
+# after, and the one after that - and its wait is gone with the saying, nothing left for the barline to land
+eset 66 0
+wait 300
+expect epar66 0
+expect epar74 0
+bar 6
+wait 400
+jump 2
+wait 200
+expect jumpnext -1
+expect progpos 4
+expect chordroot 10
+expect sixteenths <112                 # (still bar 6: the jump said for the gap left nothing for its barline)
+bar 7
+wait 200
+expect jumpnext -1
+expect progpos 4
+expect chordroot 10
+bar 8
+wait 200
+expect progpos 4
+expect chordroot 10
+# (and then the switch let go, where the eight were moving all along) Change 2 bars, Endless, Hands off: the timer's
+# own change comes, all eight up a slot, the gap with them, the walk writing the eighth - what a jump never does
+eset 176 0
+wait 300
+expect epar176 0
+expect epar64 1
+expect epar66 0
+bar 9
+wait 300                               # (nothing yet: let go mid-bar 8, the timer counts bars 9 and 10)
+expect epar64 1
+expect epar65 4
+expect epar66 0                        # (the gap, where it was)
+expect epar67 1
+expect epar68 4
+expect epar69 5
+expect epar70 3
+expect epar71 2
+expect progpos 4
+bar 11
+wait 300                               # (bar 11's downbeat: the timer's own change, and a jump never did this)
+expect epar64 4                        # (all eight up a slot)
+expect epar65 0                        # (the gap with them, staying a gap)
+expect epar66 1
+expect epar67 4
+expect epar68 5
+expect epar69 3
+expect epar70 2
+expect epar71 5                        # (and the walked degree written into slot 8)
+expect progpos 0
+expect jumpnext -1
+# (and a jump said before a stop does not follow the run into its restart) waiting mid-bar 11, the piece stopped and
+# started again from the top: play_start()'s clear takes its wait with the restart, so neither the new run's first
+# barline nor its second sounds it
+jump 3
+wait 200
+expect jumpnext 3
+expect progpos 0
+tap PLAY
+wait 200
+expect playing 0
+tap PLAY
+wait 200
+expect playing 1
+expect jumpnext -1
+bar 1
+wait 400
+expect jumpnext -1
+expect progpos 0                        # (Endless on its own: the new run is on slot 1, not on the stopped jump's slot)
+expect sixteenths <32
+bar 2
+wait 200
+expect jumpnext -1
+expect progpos 0
+expect sixteenths <48

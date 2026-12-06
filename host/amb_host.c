@@ -38,6 +38,11 @@
  *   at S [LABEL]                 run until S seconds after the film started (or the boot, without a film)
  *   bar N [LABEL]                run until bar N's downbeat (N x 16 sixteenths played): a move on the beat.
  *                                Both print the film's time there, "@ mm:ss.s  bar N  LABEL" (the edit's cue)
+ *   jump K                       (the chord jump: the engine's en_jump(K), no page for it yet) the progression jumps to
+ *                                slot K (0..7): on the bar it is next on while playing, at once while resting; a gap
+ *                                holds the chord before it (expect jumpnext: the slot a jump waits for, -1 none)
+ *   eset N V                     (no page for it yet) parameter N to V through the engine's own queue, as a page's
+ *                                knob or a cue's ride would (the Hands switch has no page yet)
  *   store8                       save the project as DUB-1 1.0.0 did (format 8): reboot then reads it
  *   store10                      save it as 1.2.0 did (format 10, without the noise's five)
  *   storefile PATH               a saved project from a file (tests/host/proj-*.bin)
@@ -1752,6 +1757,9 @@ static int expect(const char *what, const char *val)
         got = en_chord_root;
     else if (!strcmp(what, "progpos"))            /* the slot the progression is on (Endless: 0; -1: none) */
         got = en_prog_pos;
+    else if (!strcmp(what, "jumpnext"))           /* (the chord jump) the slot a jump said while playing waits for
+                                                   * (-1: none), as the UI would show the chord coming */
+        got = en_jump_next;
     else if (!strncmp(what, "chord", 5))          /* chordN: pad voice N's note */
         got = en_chord[atoi(what + 5) & 3];
     else if (!strcmp(what, "loopnotes")) {        /* the notes in all the loops */
@@ -2455,6 +2463,13 @@ int main(int argc, char **argv)
             t = now_ms - film_t0;
             t = (t + 50u) / 100u;                /* (in tenths, rounded first: 59.96 s is 01:00.0, not 00:60.0) */
             printf("@ %02u:%02u.%u  bar %u  %s", t / 600u, t % 600u / 10u, t % 10u, en_bars / 16u, lab[0] ? lab : "\n");
+        } else if (!strcmp(cmd, "jump")) {      /* (the chord jump) the engine's en_jump(K): a page would say it; none
+                                                  * has one yet, so the scenario says it (tests/scenarios/hands_jump.amb) */
+            en_jump(atoi(a));
+        } else if (!strcmp(cmd, "eset")) {       /* (no page for it yet) eset N V: parameter N to V through the engine's
+                                                  * own queue, as a page's knob or a cue's ride would (the Hands switch
+                                                  * has no page yet, and tests/scenarios/hands_jump.amb needs it on) */
+            en_set(atoi(a), (int)strtol(b, 0, 0));
         } else if (!strcmp(cmd, "store8")) {     /* the project as DUB-1 1.0.0 saved it (format 8), into the flash */
             static project8_t o;
             int i;
