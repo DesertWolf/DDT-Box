@@ -2602,6 +2602,7 @@ static uint8_t kd_left;                          /* (format 31: the kick's drop-
                                                   * this one too) */
 volatile uint32_t en_mo_count[EN_MO_N];
 volatile uint8_t en_mo_kick;
+volatile uint32_t en_bar_fifth;                  /* (step 2, gate 8's read: which steps took the fifth this bar) */
 static uint8_t mx_act;                           /* (up, or a ride still on its way home) */
 static float mx_g[EN_NPART] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f}, mx_e[EN_NPART] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f},
              mx_p[EN_NPART] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f}, mx_co, mx_fb;   /* (what the parts hear: x1 and
@@ -2892,6 +2893,13 @@ static uint32_t ph_thin(uint32_t pat, int keep, uint32_t always, uint32_t salt)
 EN_COLD static void phrase_plan(int first)                /* (1: the first; 2: a new one, decided a bar before; 0: kept) */
 {
     int i;
+    if (hands_on())
+        ph.oct = -1;                             /* (step 2, gate 8: the octave note rests while the switch is held. It is
+                                                  * read as ph.oct three ways - en_bass_octn on the bass's page, this bar's
+                                                  * own note in ph_bar() below, and the hot path's - so setting it here,
+                                                  * before the returns, takes the octave away from a plan kept from before
+                                                  * the switch was held as well as from one drawn under it, and the draw
+                                                  * below puts it back when the switch is let go) */
     if (!first && ph.drawn)
         return;                                  /* (the last phrase's plan again: a motif that comes back) */
     if (!first && hands_on())
@@ -2902,7 +2910,9 @@ EN_COLD static void phrase_plan(int first)                /* (1: the first; 2: a
     ph.drawn = 1;
     ph.seed = ph_rng = ph_rng * 1664525u + 1013904223u;
     ph.busy = (uint8_t)(ph_u() < 0.5f);
-    ph.oct = (int8_t)(ph_u() < ev_of(VY_BASS) * 0.6f ? (int)(ph_u() * 8.0f) : -1);
+    ph.oct = (int8_t)(hands_on() || ph_u() >= ev_of(VY_BASS) * 0.6f ? -1 : (int)(ph_u() * 8.0f));   /* (none drawn under the
+                                                  * switch; short-circuit, so the same two draws of ph_rng whenever it is
+                                                  * off, in the same order) */
     for (i = 0; i < 16; i++) {
         ph.vel[i] = (uint8_t)(255.0f * fm_minf(0.3f + 0.4f * ph_u() + (i & 1 ? 0.0f : 0.15f), 1.0f));
         ph.late[i] = (uint8_t)(255.0f * ph_u());
@@ -2943,7 +2953,10 @@ EN_COLD static void ph_bar(int pb)
         for (i = 0; i < 16; i++) {
             int off = 0;
             if (g >> i & 1u || bar_bass >> i & 1u) {
-                if (chord_nt >= 3 && (drone || !(fst >> i & 1u)) &&
+                if (!hands_on() && chord_nt >= 3 && (drone || !(fst >> i & 1u)) &&   /* (the Hands switch: none drawn - the
+                                                         * fifth's is ph_hash()'s of the phrase's seed and not ph_rng's, so
+                                                         * gating it moves no random value anywhere, bar_fifth stays empty
+                                                         * and en_bass_off keeps each step's own note against the root) */
                     (float)(ph_hash(ph.seed ^ 0xF1F7u * (uint32_t)(i + 1)) >> 8) * (1.0f / 16777216.0f) < (float)par[P_FIFTH] * 0.01f)
                     bar_fifth |= 1u << i, off = bass_note(chord_pcs[2]) - root;
                 if (bar_bass >> i & 1u) {
@@ -2954,6 +2967,7 @@ EN_COLD static void ph_bar(int pb)
             }
             en_bass_off[i] = (int8_t)off;
         }
+        en_bar_fifth = bar_fifth;                /* (as the bar drew them: for the host's fifths read) */
     }
     if (par[P_DMODE]) {                          /* (Pattern: yours, each step's Chance on the grid) */
         bar_k = dpat(0), bar_sh = dpat(1), bar_op = dpat(2);

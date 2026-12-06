@@ -295,6 +295,7 @@ extern volatile uint8_t en_mx_ev;
 enum { EN_MO_OUT, EN_MO_SWELL, EN_MO_KICK, EN_MO_N };
 extern volatile uint32_t en_mo_count[EN_MO_N];
 extern volatile uint8_t en_mo_kick;
+extern volatile uint32_t en_bar_fifth;          /* (step 2, gate 8's read: which steps took the fifth this bar) */
 extern volatile float en_fader[EN_NPART];       /* each part's fader as heard now, 0..1 (for tests and the screen) */
 float en_song_in(int kind, int part);
 float en_song_out(int part);

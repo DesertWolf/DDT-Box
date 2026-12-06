@@ -1798,6 +1798,10 @@ static int expect(const char *what, const char *val)
     else if (!strcmp(what, "hatturns"))          /* how many times the hats have been evolved (en_vary_turns[2]: VY_DRUMS,
                                                   * which only hats_evolve() counts - amb.c's VY_* enum is not the host's) */
         got = (int)en_vary_turns[2];
+    else if (!strcmp(what, "fifths"))            /* this bar's bass steps that took the fifth (en_bar_fifth) */
+        got = (int)en_bar_fifth;
+    else if (!strcmp(what, "octnote"))           /* which of this bar's bass notes is an octave up, -1 for none (en_bass_octn) */
+        got = (int)en_bass_octn;
     else if (!strncmp(what, "par", 3)) {        /* parN: parameter N (amb.h P_*) */
         int k = atoi(what + 3);
         if (k < 0 || k >= P_NPARAMS) {
