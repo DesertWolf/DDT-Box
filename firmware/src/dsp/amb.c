@@ -925,6 +925,16 @@ static int pe(int p)                            /* a parameter as heard: the pie
     int v = par[p] + pofs[p];
     return v < PARAMS[p].lo ? PARAMS[p].lo : v > PARAMS[p].hi ? PARAMS[p].hi : v;
 }
+static int hands_on(void)                       /* (format 40, the Hands switch) what the engine makes by itself rests: the
+                                                 * slots keep what they hold, nothing is written for the user, and the plans
+                                                 * a bar starts keep theirs. A hand action is never rested - a cue's or a
+                                                 * key's next, a knob, a nudge, a siren, the filter, a mute - and neither is
+                                                 * what the user already wrote, played as written. Only par[P_HANDS] answers
+                                                 * it (the master actions and the trims are pe()'s, and Hands is not one: a
+                                                 * switch, not a level) */
+{
+    return par[P_HANDS] != 0;
+}
 static uint32_t pool = 0xAADu;                  /* Ionian until told */
 static int nsteps, steps[12];                   /* the scale */
 static int deg;                                 /* the chord's scale degree */
@@ -3033,12 +3043,16 @@ EN_COLD static void bar_start(void)
         }
         en_change_next = (uint8_t)(ph_new_next | (kick_next != kick_shape) << 1 | (sec_next != sec) << 2);
     }
-    if (!en_frozen && (change_pending || (db && bar > 0 && chord_bars >= (uint32_t)db))) {
+    /* (the Hands switch: its first gate) the chord's timer rests with the switch: its bars are not counted while it is
+     * held, so the change does not come and comes on the bar after the switch is let go, en_drift (the Chords page's
+     * ring) holding meanwhile; a next, from a cue or a key (change_pending), is a hand action and lands either way */
+    if (!en_frozen && (change_pending || (!hands_on() && db && bar > 0 && chord_bars >= (uint32_t)db))) {
         change_pending = 0;
         chord_change();
     }
     en_drift = db ? fm_clampf((float)chord_bars / (float)db, 0.0f, 1.0f) : 0.0f;
-    chord_bars++;
+    if (!hands_on())
+        chord_bars++;
     if ((bar & 1u) == 0u && bar > 0 && frand() < lay_a[VY_CHORD] * 0.6f)   /* (1.3.0: every two bars, was four;
                                                   * 1.4.0: the chord's amount, Vary and its trim) */
         stabs_evolve();
