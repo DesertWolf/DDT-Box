@@ -223,6 +223,8 @@ void en_set(int param, int value);
 void en_pool(uint32_t pool);                   /* the scale, relative to the root (bit 0 always set) */
 void en_play(int on);                          /* it plays / rests (the tails ring on) */
 void en_next(void);                            /* the next chord: on the next bar (now while resting) */
+void en_jump(int k);                           /* (the chord jump) slot k (0..EN_NPROG-1) sounds: on the next bar (now
+                                               * while resting); a gap holds the chord before it as it was */
 void en_freeze(int on);
 void en_seed(uint32_t s);                      /* stir some entropy into the generators */
 void en_panic(void);                           /* everything quiet, now */
@@ -516,6 +518,9 @@ enum { EN_CQ_EMPTY, EN_CQ_MAJOR, EN_CQ_MINOR, EN_CQ_SUS2, EN_CQ_SUS4, EN_CQ_DIM,
 enum { EN_CX_TRIAD, EN_CX_6, EN_CX_7, EN_CX_MAJ7, EN_CX_9, EN_CX_11, EN_CX_ADD9, EN_NCX };
 extern const char *const EN_CQ_NAME[EN_NCQ], *const EN_CX_NAME[EN_NCX];
 extern volatile int8_t en_prog_pos;            /* the slot the progression is on (0..7; Endless: 0), -1: none */
+extern volatile int8_t en_jump_next;           /* (the chord jump) the slot a jump said while playing is waiting for
+                                               * (0..7), -1: none - the chord coming, for the UI to show; -1 again once
+                                               * it lands, or when a jump says nothing (a gap, or no such slot) */
 /* the slots as the engine has them (it writes the walk's, and moves them up in Endless): root, kind, type each, and
  * a count that changes when they do (the UI takes them into the project) */
 extern volatile int8_t en_prog_slot[EN_NPROG][3];

@@ -747,7 +747,7 @@ volatile uint32_t en_prof[EN_PROF_N];
 #endif
 
 /* ------------------------------------------------------------ commands --- */
-enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_MUTE, C_PERF, C_FX, C_PINGS, C_MACRO, C_PROT, C_REWALK, C_PNUDGE, C_LOCK, C_OUTRO, C_SIREN, C_SIRSET, C_TRANS };
+enum { C_SET, C_POOL, C_PLAY, C_NEXT, C_JUMP, C_FREEZE, C_SEED, C_PANIC, C_CLOCK, C_REGROW, C_MUTE, C_PERF, C_FX, C_PINGS, C_MACRO, C_PROT, C_REWALK, C_PNUDGE, C_LOCK, C_OUTRO, C_SIREN, C_SIRSET, C_TRANS };
 #define QN 512u                                 /* (a piece is every parameter at once: room for twice over and more) */
 _Static_assert(QN >= 2u * (P_NPARAMS + 8), "the command queue can't hold a piece's parameters twice over");
 static uint32_t q[QN];
@@ -769,6 +769,8 @@ void en_set(int p, int v) { post(C_SET, p, v); }
 void en_pool(uint32_t pool) { post(C_POOL, 0, (int)(pool & 0xFFFu)); }
 void en_play(int on) { post(C_PLAY, on, 0); }
 void en_next(void) { post(C_NEXT, 0, 0); }
+void en_jump(int k) { post(C_JUMP, k, 0); }   /* (the chord jump) the progression jumps to slot k (0..EN_NPROG-1): on the
+                                               * next barline while playing, at once while resting (see jump_land) */
 void en_freeze(int on) { post(C_FREEZE, on, 0); }
 void en_seed(uint32_t s) { post(C_SEED, 0, (int)(s & 0xFFFFu)); }
 void en_panic(void) { post(C_PANIC, 0, 0); }
@@ -1376,6 +1378,10 @@ static uint32_t arc_left;                       /* (a Full's sweep: a new place 
                                                   * off the phrase's line; Sweep pace 0, as before 35, every 4-14 over
                                                   * 2-5; a section's own, as it starts, set by section_set) */
 static uint8_t change_pending;
+volatile int8_t en_jump_next = -1;              /* (the chord jump) the slot a jump said while playing is waiting for
+                                                 * (-1: none): it lands on the next barline, a jump said after another
+                                                 * saying that one over; -1 whenever none is waiting, so the UI can show
+                                                 * which chord is coming */
 
 /* -------------------------------------------------------------- harmony --- */
 static void scale_set(void)
@@ -1663,6 +1669,27 @@ EN_COLD static void chord_change(void)
     en_prog_pos = 0;
     prog_publish();
     slot_play(0);
+}
+
+/* (the chord jump, the Hands plan's piece 2) slot k sounds, its own way: the eight slots stay exactly as they are -
+ * no shift up a slot, no degree walked, nothing written - so it reads the same in Loop and in Endless, with the Hands
+ * switch on or off, and the chord's bar clock starts again from it. A jump said while playing waits for the barline
+ * (bar_start), one said while resting lands at once (drain's C_JUMP), as C_NEXT's resting shortcut does. 0: there is
+ * nothing at k (no such slot, or a gap): the chord before it holds as it was, nothing moved, nothing published */
+EN_COLD static int slot_jumpable(int k)       /* there is a chord at slot k to jump to (a gap has none: the one before
+                                               * it holds, so a jump to it is a jump to nowhere) */
+{
+    return k >= 0 && k < EN_NPROG && !slot_gap(k);
+}
+EN_COLD static int jump_land(int k)
+{
+    if (!slot_jumpable(k))
+        return 0;
+    prog_pos = k;
+    en_prog_pos = (int8_t)k;
+    slot_play(k);                              /* (its chord - the walk's played as written - its bar clock with it) */
+    prog_publish();
+    return 1;
 }
 
 /* ------------------------------------------------------------- the loops --- */
@@ -3105,9 +3132,18 @@ EN_COLD static void bar_start(void)
     /* (the Hands switch: its first gate) the chord's timer rests with the switch: its bars are not counted while it is
      * held, so the change does not come and comes on the bar after the switch is let go, en_drift (the Chords page's
      * ring) holding meanwhile; a next, from a cue or a key (change_pending), is a hand action and lands either way */
-    if (!en_frozen && (change_pending || (!hands_on() && db && bar > 0 && chord_bars >= (uint32_t)db))) {
-        change_pending = 0;
-        chord_change();
+    {   /* (the chord jump) a jump said while playing lands on this barline: the slot it was said for sounds here, and
+         * its bar is its own - the timer's change and a next said the same bar wait for the bar after (a jump lands,
+         * it does not step on); the wait cleared either way, a jump to a gap landing as nothing */
+        int jumped = 0;
+        if (en_jump_next >= 0) {
+            jumped = jump_land(en_jump_next);
+            en_jump_next = -1;
+        }
+        if (!en_frozen && !jumped && (change_pending || (!hands_on() && db && bar > 0 && chord_bars >= (uint32_t)db))) {
+            change_pending = 0;
+            chord_change();
+        }
     }
     en_drift = db ? fm_clampf((float)chord_bars / (float)db, 0.0f, 1.0f) : 0.0f;
     if (!hands_on())
@@ -4839,6 +4875,16 @@ EN_COLD static void drain(void)
                 change_pending = 1;
             else
                 chord_change();
+            break;
+        case C_JUMP:
+            if (en_playing)
+                en_jump_next = slot_jumpable(a) ? (int8_t)a : -1;   /* (the chord jump: the bar's - the next bar_start
+                                                 * lands it, one said after another saying that one over, a jump to a
+                                                 * gap or to no slot landing as nothing, its wait with it) */
+            else {
+                jump_land(a);                /* (resting: at once, as C_NEXT's resting shortcut) */
+                en_jump_next = -1;
+            }
             break;
         case C_FREEZE: en_frozen = (uint8_t)(a != 0); break;
         case C_SEED:
