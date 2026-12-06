@@ -27,7 +27,7 @@ Written branch (`chord_slot >= 0 && par[P_CQ0 + chord_slot]`):
 
 - The slot's absolute root `r = par[P_CR0 + slot]` plus `en_chord_iv(q, x, iv)` (`amb.c:1461`): kind `q` gives the third and fifth from `THIRD[7] = {3,4,3,2,5,3,4}` and `FIFTH[7] = {7,7,7,7,7,6,8}` (`amb.c:1463`), and the seventh `s` = 9 on Dim else 10; the type `x` chooses the four intervals - triad (open, root doubled), 6, 7, M7, 9, 11, add9 (`EN_CX_*`, `amb.h:507`), with the sus's own note replaced by the fifth an octave up when a type would collide.
 - Then `chord_pcs[1..3]` are re-derived in name order (root, third, fifth) from the plain 7th voicing so the bass and the fifths see the chord in name order (`amb.c:1404-1410`).
-- The degree is recovered for the pings: `deg = en_deg_of(pool, r - par[P_ROOT])` (`amb.c:1529`) - the nearest scale degree to the written root, lower on a tie. So a written chord still drives the pings, the bass fifths and `bell_note()` (`amb.c:1372`).
+- The degree is recovered for the pings: `deg = en_deg_of(pool, r - par[P_ROOT])` (`amb.c:1529`) - the nearest scale degree to the written root, lower on a tie. So a written chord still drives the pings, the bass fifths and `bell_note()` (`amb.c:1373`).
 
 ### The eight progression slots
 
@@ -45,7 +45,7 @@ So a slot is exactly one of three things (`amb.c:1439-1440`):
 
 `prog_len()` (`amb.c:1441`, UI mirror `prog_count()` at `ui.c:1461`) runs to the last slot that is not a gap - the progression's length for Loop.
 
-`prog_publish()` (`amb.c:1449`) copies the three rows into `en_prog_slot[8][3]` and bumps `en_prog_gen` with `en_prog_q = q_r`; `prog_take()` (`ui.c:1497`) mirrors them back into `proj.par`, so the engine is the owner of the slots and the UI is a mirror. `en_prog_pos` (`amb.c:1437`) tells the UI which slot sounds.
+`prog_publish()` (`amb.c:1449`) copies the three rows into `en_prog_slot[8][3]` and bumps `en_prog_gen` with `en_prog_q = q_r`; `prog_take()` (`ui.c:1506`) mirrors them back into `proj.par`, so the engine is the owner of the slots and the UI is a mirror. `en_prog_pos` (`amb.c:1436`) tells the UI which slot sounds.
 
 ### When the engine uses written slots, and when it generates
 
@@ -63,9 +63,9 @@ So a slot is exactly one of three things (`amb.c:1439-1440`):
 Generation, not slots, is therefore only unavoidable in Endless (and in these engine entries that write slots directly):
 
 - `walk_fill()` (`amb.c:1597`): a fresh piece whose eight slots are all gaps gets eight walked chords from home. Called from `regrow()` (`amb.c:4320`) for Endless only.
-- `pool_set()` (`amb.c:4283`, the re-walk at `amb.c:4288-4299`): a mode/pool/key change re-walks any walk slot the new scale has no room for, lands on a diminished chord, or repeats the slot before.
+- `pool_set()` (`amb.c:4283`, the re-walk at `amb.c:4290-4301`): a mode/pool/key change re-walks any walk slot the new scale has no room for, lands on a diminished chord, or repeats the slot before.
 - `en_prog_rewalk()` -> `C_REWALK` (`amb.c:4800`): ALGORITHM on the Chords/Walk page and EDIT held on ("NEW CHORDS") re-walk every walk slot except the one playing, leaving written slots and gaps alone.
-- `C_PROT` = `en_prog_rotate()` (`amb.c:4843`): Loop -> Endless rotates the eight so the slot playing becomes slot 1.
+- `C_PROT` = `en_prog_rotate()` (`amb.c:4845`): Loop -> Endless rotates the eight so the slot playing becomes slot 1.
 - `walk_from(d)` (`amb.c:1554`): the degree picker - Home most of all (65% / 35% / 15% by character `EN_WALK_*`: Home, Wander, Free), else a weighted draw over the scale's degrees (`W7[3][7]` for heptatonic, flat for pentatonic), never the same degree, never a diminished one (`stack()`'s fifth tested for 6 semitones), no ping-pong back to `walk_prev` (`BACK[3]`). It also flips `walk_shape` now and then when `vary_m` allows (`amb.c:1586`) - the voicing varies with Vary.
 
 `en_walk_chord()` (`amb.c:1489`) is the reverse mapping used by the UI: a walk slot shown as the written chord it would make (kind/type inferred from the stacked third, fifth, seventh), which is what `slot_write()` (`ui.c:695`) commits the moment a key touches it - a walked slot edited becomes a written slot, its kind and type kept.
@@ -73,3 +73,64 @@ Generation, not slots, is therefore only unavoidable in Endless (and in these en
 ### Scale-degree mode, in short
 
 Scale-relative slots are the walk's slots: `P_CQ = 0`, `P_CR = degree + 1`, `P_CX = voicing`. They re-voice automatically under a new key, mode or hand-edited pool. Absolute slots are the user's: `P_CQ != 0`, `P_CR = pitch class`, and they do not move when the key moves (their degree is only inferred, for the pings and the bass's fifths).
+
+## 2. Chord timing: when the chord moves, and what stops it
+
+### Naming first, because NOTES.md and the manual mislead here
+
+- `P_DRIFT` is **not** the Form page's Drift. Its PARAMS label is **"Change"** (`amb.c:42`: `{"Change", 0, 6, 4}`), it is the Chords/Walk page's "how long this chord lasts", and its unit is bars.
+- The Form page's Drift is `P_MOVE` (`{"Drift", 0, 100, 0}`, `amb.c:96`), the generative amount for the dub mixer's rides and both LFOs. Nothing to do with the chord's timing.
+- So "how much the piece moves" is `P_MOVE` + `P_MOTION` + `P_VARY` (+ per-layer trims), while "when the chord changes" is `P_DRIFT` alone.
+
+### The clock
+
+- `tick()` (`amb.c:3152`) is called once per sixteenth; `clock_pulse()` (`amb.c:4583`) drives it from the tempo/swing grid. When `sixteenth & 15 == 0` (`amb.c:3157`) `bar_start()` (`amb.c:2944`) runs, so **every chord change is on a barline** - never mid-bar.
+- Counters, `amb.c:1333`: `sixteenth`, `bar` (bars since the piece started), `chord_bars` (bars since the chord last moved). `change_pending` at `amb.c:1365`. `prog_pos` is which slot sounds; `en_prog_pos` (`amb.c:1436`) publishes it to the UI.
+- `pb = bar & 7` (`amb.c:2946`) is the bar's place in the eight-bar phrase; `en_phrase_bar` exported (`amb.c:807`).
+
+### The gate: `bar_start()`, `amb.c:3033-3038`
+
+```c
+if (!en_frozen && (change_pending || (db && bar > 0 && chord_bars >= (uint32_t)db))) {
+    change_pending = 0;
+    chord_change();
+}
+en_drift = db ? fm_clampf((float)chord_bars / (float)db, 0.0f, 1.0f) : 0.0f;
+chord_bars++;
+```
+
+with `db = en_drift_bars(par[P_DRIFT])` taken at `amb.c:2946`.
+
+- `DRIFT_BARS[7] = {2, 4, 8, 16, 32, 64, 0}` (`amb.c:383`); `en_drift_bars()` (`amb.c:387`) indexes it, so **Change 0..6 = 2, 4, 8, 16, 32, 64 bars, or 6 = Hold**. Out-of-range values fall back to index 6 (Hold). The UI prints `Hold` for 0 bars (`amb.c:493`) and `N bars` otherwise (`amb.c:523`). Default Change is 4 = 32 bars.
+- `db == 0` (Hold): the second term is always false, so **nothing ever changes the chord by itself**. The test asserts this, and that `C_NEXT` still moves it while holding (`tests/host/amb_test.c:599-615`).
+- `bar > 0`: a piece (or a `regrow()`, see below) starts on the home chord and the first automatic change is a full `db` bars in.
+- `en_frozen`: the DUB HOLD freeze (`en_freeze()` `amb.c:769`, `C_FREEZE` at `amb.c:4761`) blocks this gate too - the test at `tests/host/amb_test.c:617-630` checks the chord holds while frozen though Change is at its shortest. Freeze is a pause on the generative clock, not a manual mode.
+- `change_pending` is the "on the next bar" request. `en_next()` (`amb.c:768`) posts `C_NEXT`; the handler (`amb.c:4755-4759`) defers it while playing and runs `chord_change()` at once while resting. UI: EDIT held half a second on the Chords page (`NEXT_HOLD 500u`, `ui.c:1459`, calls `en_next()` at `ui.c:1535`); CUE_NEXT (`cues.c:280`). So the only existing "change the chord now" control is *move to the next chord*, always bar-quantised while playing.
+- `chord_bars = 0` on every change (`slot_play()` at `amb.c:1622`, the Loop branch at `amb.c:1635`), and on `regrow()` (`amb.c:4340`, with `change_pending = 0` at `amb.c:4341`) - so a new piece, a shake, or `C_REGROW` (`amb.c:4787`) re-times the bar clock from the top.
+- `en_drift` (`amb.c:3037`) is the exported 0..1 progress toward the next change, 0 when holding. The UI draws it as the clockwise ring on the Chords page (`ui.c:5823`), as part of the LEDs (`ui.c:6093`, `ui.c:6940`), and as the "next change" blink when `en_phrase_bar == 7 && en_change_next`.
+
+### What one change does: Loop vs Endless (`chord_change()`, `amb.c:1625`)
+
+- Loop (`PLAY_LOOP`, `amb.c:1551`): `prog_pos = (prog_pos + 1) % prog_len()`, `slot_play(prog_pos)` (`amb.c:1627-1634`). A gap does nothing but hold the previous chord, and the length is the last non-gap slot (`prog_len()`, `amb.c:1441`). **Nothing is generated.** Loop + all eight slots written + Change = Hold is already a fully manual, hand-played chord set; Change > 0 turns it into a fixed looping progression.
+- Endless (`amb.c:1637-1649`): the eight slots slide up one (`P_CR/P_CQ/P_CX` copied from slot k+1 to k), slot 8 is written by `walk_from(walk_last)` (`slot_walk_set` `amb.c:1590`), `prog_pos = 0`, `prog_publish()`, `slot_play(0)`. **Every change in Endless generates exactly one new chord** into the vacated slot; written slots and gaps travel unchanged. This is the main place a Hands mode must be cut off.
+- `apply()` on a slot edit while that slot is playing re-voices instantly (`amb.c:4137-4143`: `if (nsteps && prog_pos >= 0 && (p - P_CR0) % 8 == prog_pos) slot_play(prog_pos);` then `prog_publish()`), so manual edits are heard on the bar they land on, and mid-bar too.
+- `apply()`'s `P_PMODE` case (`amb.c:4144-4155`): to Loop, the eight stay as they are and continue from the slot playing; to Endless, `walk_fill()` (`amb.c:1597`) gives fresh walked chords if every slot is a gap. Turning Loop off by knob posts `C_PROT` (`ui.c:953`, handler `amb.c:4845`) so the slot playing becomes slot 1.
+
+### What the chord clock is *not* tied to
+
+- Phrases: `phrase_plan()` (`amb.c:2860`) and `ph_bar()` (`amb.c:2876`) own the drums' and bass's patterns and the kick's shape on the eight-bar phrase; `ph_new_next` (`amb.c:3027`) and `en_change_next` (`amb.c:3031`, bits 1 plan / 2 kick / 4 section) are the UI's warning that the next phrase brings a change. Chord timing ignores all of it: `db` and `bar` only. With Change 8 or 16 a chord change happens to land on a phrase line; with 2, 4, 32 or 64 it does not.
+- Sections: `section_pick()` (`amb.c:2807`) and `section_set()` change mix and effects, never the chord. `P_MOTION` 0 stops the arrangement from moving; `lock` (`C_LOCK`, `amb.c:4816`) gates the phrase/kick/hats re-draws (`!lock` at `amb.c:3027`, `amb.c:3042`) - neither one gates `chord_change()`.
+- Vary: the chord's own variation is the stab pattern, not the chord. Every two bars, `stabs_evolve()` runs with probability `lay_a[VY_CHORD] * 0.6` (`amb.c:3039-3041`), where `lay_a[]` folds Vary with the layer's trim (`P_CVARY`, `ev_of()` / `lay_a` around `amb.c:1118-1175`); -50 (`Hold`) makes it 0. Hats trade steps at phrase starts under `ev_of(VY_DRUMS)` (`amb.c:3042-3044`). So `P_VARY = 0` or the chord's trim at Hold stops the *pattern* from moving while the chord still changes on Change.
+- Throws: `P_CTHROW` (x0..x3, `apply` `amb.c:4161`) and `en_stab_thr` decide when a stab is thrown into the echo, unrelated to chord timing.
+
+### The timing settings that get a chord to hold
+
+| Setting | Where | Effect on chord timing |
+|---|---|---|
+| Change = Hold (6) | `P_DRIFT`, gate `amb.c:3033` | no automatic change at all; `C_NEXT` still moves it |
+| Loop, no gaps | `P_PMODE` bit 2, `chord_change` `amb.c:1627` | no generation; the eight hand-written slots repeat |
+| Loop, all eight written | `P_CQ* != 0`, `prog_len()` | a fully written progression, bar-quantised |
+| Freeze (DUB HOLD) | `en_frozen`, `amb.c:4761` | the whole generative clock paused, chord included |
+| Motion 0 / Vary 0 / trim Hold | `P_MOTION`, `P_VARY`, `P_CVARY` | the chord still changes; its pattern and mix stop moving |
+| Change 2..64 | `DRIFT_BARS` | fixed bar period, phase-locked to `bar`, re-timed by `regrow()` |
+
