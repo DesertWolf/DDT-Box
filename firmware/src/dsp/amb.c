@@ -1638,7 +1638,11 @@ static void slot_play(int k)                    /* slot k sounds: its chord as w
 EN_COLD static void chord_change(void)
 {
     int k;
-    if (PLAY_LOOP) {                            /* Loop: the slots in turn, a gap holding the chord before it */
+    if (PLAY_LOOP || hands_on()) {              /* Loop: the slots in turn, a gap holding the chord before it. (The Hands
+                                                 * switch's gate: Endless changed the same way - its slots left exactly as
+                                                 * they are, the shift up a slot and the walk's written eighth being what
+                                                 * rests; the order in hand is played, a hand's next lands, and the walk
+                                                 * takes up again where it was left off when the switch is let go) */
         int n = prog_len();
         if (n) {
             prog_pos = (prog_pos + 1) % n;
