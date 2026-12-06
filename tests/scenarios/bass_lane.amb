@@ -148,7 +148,7 @@ wait 6000
 expect store_writes >3
 reboot
 wait 2000
-expect format 39
+expect format 40
 expect par105 1
 expect par173 273
 expect par174 272

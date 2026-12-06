@@ -16,7 +16,17 @@
 #define PROJ_WAVE_MARK 0xB1u           /* (format 30, the LFO pages' layout B) proj.rsv[0] in a save whose LFOs
                                          * have a Wave (P_CLWAVE, P_NLWAVE: 0..100); a format 30 save without it is
                                          * the step 2 test builds' (zzo, zzp), those slots their Shape (0..4) */
-#define PROJ_FORMAT 39u                  /* 39 (the BASS lane): lane 6's three last in the enum (amb.h: P_DPAT6, its
+#define PROJ_FORMAT 40u                  /* 40 (the Hands switch): P_HANDS last in the enum (amb.h): 177 parameters,
+                                         * every parameter before in the place it had. 0 the engine as ever; 1 Hands:
+                                         * the engine decides nothing of its own (the chord only as the user asks,
+                                         * Play Loop's character whatever Play says, the sections Full, no stab
+                                         * pattern, gap or throw draws, no new phrase plan, no hats evolution, no kick
+                                         * drop-out or shape redraw, no bass fifths or plan octave notes, the dub
+                                         * mixer at rest; the pings' loops, the noise, the LFOs, the space, the mutes,
+                                         * the solos and the performance throws as they were). A 39's or older save
+                                         * has no Hands: 0, off, from the piece's recipe (project.c's newpar);
+                                         * 39's had 176 (NPAR39)
+                                         * 39 (the BASS lane): lane 6's three last in the enum (amb.h: P_DPAT6, its
                                          * sixteen steps, P_DACC6 its accents, P_DCH6 its chance): 176 parameters, every
                                          * parameter before in the place it had. A 38's or older save has no bass lane:
                                          * its steps and accents empty (0) and its chance as the drum lanes' (100: every
@@ -186,11 +196,15 @@ typedef struct {
  * project_t free to grow */
 #define NPAR36 (P_SWEEP + 1)
 #define NPAR37 NPAR36                            /* (format 37, 1.5.0's WORK: the values as 36's, 170 parameters;
-                                                  * 38 added lane 5's three, 39 lane 6's: P_NPARAMS) */
+                                                  * 38 added lane 5's three, 39 lane 6's (NPAR39), 40 Hands: P_NPARAMS) */
 _Static_assert(NPAR36 == 170 && NPAR37 == 170, "formats 36 and 37 had 170 parameters");
 #define NPAR38 (P_DCH5 + 1)                      /* (format 38, the STAB lane: 37's 170 with lane 5's three, P_DPAT5,
                                                   * P_DACC5, P_DCH5: 173 parameters) */
 _Static_assert(NPAR38 == 173, "format 38 had 173 parameters");
+#define NPAR39 (P_DCH6 + 1)                      /* (format 39, the BASS lane: 38's 173 with lane 6's three, P_DPAT6,
+                                                  * P_DACC6, P_DCH6: 176 parameters) */
+_Static_assert(NPAR39 == 176, "format 39 had 176 parameters");
+_Static_assert(P_NPARAMS == 177, "format 40 has 177 parameters");
 typedef struct {
     int16_t par[NPAR36];
     uint16_t pool;

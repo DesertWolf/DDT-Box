@@ -195,6 +195,14 @@ enum {
      * plan puts it, its octave note where the plan puts it). Auto, as ever, the generated bar (bar_bass), which these
      * leave be. (The format's last three again, so every parameter before keeps its place) */
     P_DPAT6, P_DACC6, P_DCH6,
+    /* (format 40, the Hands switch) the engine's own decisions, off: 0 as ever, every layer generative; 1 Hands, and
+     * nothing the engine decides for itself is left - the chord only as the user asks for it (change_pending), Play
+     * Loop's character whatever Play says (no slot written), the sections Full, no stab pattern evolution, stab gaps or
+     * throws, no new phrase plan, no hats evolution, no kick drop-out or shape redraw, no bass fifths or plan octave
+     * notes, the dub mixer at rest (its rides and swells as Lock has them). The pings' loops, the noise, the LFOs, the
+     * echo and the plate, the mutes, the solos and the performance throws are as they were. Last in the enum again, so
+     * every parameter before keeps its place (app.h's PROJ_FORMAT) */
+    P_HANDS,
     P_NPARAMS
 };
 typedef struct {
