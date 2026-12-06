@@ -134,3 +134,76 @@ with `db = en_drift_bars(par[P_DRIFT])` taken at `amb.c:2946`.
 | Motion 0 / Vary 0 / trim Hold | `P_MOTION`, `P_VARY`, `P_CVARY` | the chord still changes; its pattern and mix stop moving |
 | Change 2..64 | `DRIFT_BARS` | fixed bar period, phase-locked to `bar`, re-timed by `regrow()` |
 
+
+
+## 3. The Chords page UI: what the user can already reach
+
+### Naming, because two pages look alike
+
+- `V_CHORD` = **"Chord"** (`ui.c:39`, `VIEW_NAME` `ui.c:54-58`) is the chord *layer's* page (ENV's): KNOB 1..4 = `P_STABS`, `P_CTHROW`, **`P_DRIFT`**, `P_CVARY` (`VIEW_KNOB` `ui.c:208-210`). The Chord page is where Change (the chord's length) sits next to the layer's amount, its throws and its Vary.
+- `V_CHORDS` = **"Chords"** (`ui.c:39`) is the *progression slots* page: KNOB 1..4 = `K_SLOT`, `K_CQ`, `K_CX`, `K_PLAY` (`VIEW_KNOB` `ui.c:233`).
+- `V_WALK` = **"Walk"** (`ui.c:39`, added 1.4.0) is the Chords page's second: KNOB 1..4 = `K_WALK`, `P_DRIFT`, `K_NONE`, `K_NONE` (`ui.c:260`) - the walk's character and Change again.
+- Neither has a page button of its own: `VIEW_BTN[V_CHORDS]` and `[V_WALK]` are `B_NONE` (`ui.c:59-62`). **EDIT is the page button.**
+
+### Getting there, and EDIT's three gestures
+
+- `B_EDIT` is handled on release: `edit_released(plat_ms() - ui.down_t[B_EDIT])` (`ui.c:2438-2439`; the press case at `ui.c:1687`).
+- `edit_released()` (`ui.c:1530-1552`):
+  - tap from any other page -> `V_CHORDS`, remembering `ui.chords_from`; leaves PERFORM first (`perf_set(0)`, `ui.c:1543-1545`).
+  - tap on `V_CHORDS` -> `V_WALK`; tap on `V_WALK` -> back to `V_CHORDS` (`ui.c:1538-1541`).
+  - held >= `NEXT_HOLD` (500u, `ui.c:1459`) -> `en_next()`, said as `NEXT CHORD` / `ON THE BAR` (`ui.c:1534-1537`).
+  - held on >= `SHAKE_HOLD` (1500u, `ui.c:1923`) with nothing turned meanwhile -> `en_prog_rewalk()`, `NEW CHORDS <Home|Wander|Free>` (`ui.c:2486-2492`, `edit_new` at `ui.c:1529`). Note this is the *same* rewalk ALGORITHM does; the "shake" gesture on other buttons is a different thing.
+- So the existing manual chord gestures are exactly: **select a slot, edit its kind/type/root, ask for the next chord on the bar, and re-walk the walk's slots.** Nothing selects a slot *to play*.
+
+### KNOB 1: the cursor, not the playing slot
+
+- `K_SLOT` range 0..`EN_NPROG-1` (`knob_range` `ui.c:810`), label `Slot` (`ui.c:819`). Turning it sets `ui.slot` only and returns: "only where the page looks: nothing saved" (`ui.c:977-979`).
+- `ui.slot` is the cursor for K_CQ/K_CX/K_ keys; the slot actually sounding is the engine's `en_prog_pos` (`amb.c:1436`), shown separately. The two are independent.
+
+### KNOB 2 / KNOB 3: kind and type, and what "the walk's" means
+
+- `K_CQ` label `Chord`, `K_CX` label `Type` (`ui.c:819-821`), ranges `EN_NCQ-1` / `EN_NCX-1` (`ui.c:810`), text via `en_param_text(P_CQ0/P_CX0 + ui.slot)` (`ui.c:841-842`).
+- Turning either first calls `slot_write(ui.slot)` (`ui.c:980-982`), which converts a walk slot into a written one *as it sounds*: `walk_written()` -> `en_walk_chord()` (engine `amb.c:1489`) gives the root, kind and type the degree and voicing actually produce, and `slot_write()` writes all three (`ui.c:695-703`, `ui.c:689-692`).
+- `knob_get(K_CQ / K_CX)` reports `walk_written()`'s numbers while the slot is still the walk's (`ui.c:757-763`), so the knobs show a walked chord as if it were written; the first touch makes that real.
+- `K_CQ` to 0 (Empty) clears `P_CR0 + slot` and `P_CX0 + slot` too: the slot becomes a **gap**, the chord before it held (`ui.c:983-986`).
+- `slot_is_walk()` / `slot_is_gap()` are the UI mirrors of the engine's `slot_walk()` / `slot_gap()` (`ui.c:681-682` vs `amb.c:1439-1440`).
+
+### KNOB 4: Play
+
+- `K_PLAY` is a 0/1 knob (`ui.c:810`), text `Endless` / `Loop` (`ui.c:881-883`), and turning it keeps the walk's character in bits 0-1 (`ui.c:1005-1007`).
+- Turning Loop *off* posts `en_prog_rotate()` in `knob_set()` (`ui.c:951-953`), so the slot playing becomes slot 1 (`C_PROT`, `amb.c:4845`).
+
+### The keys: the slot's root
+
+- On `V_CHORDS`, a key press (not release) goes to `slot_key(i)` and consumes the key (`ui.c:2509-2512`); `ui.perf` first, and REC held swallows the keys entirely (`ui.c:2501-2505`). On other pages the same keys edit the scale instead: `toggle_note((5u + i) % 12u)` (`ui.c:2515-2516`, key 0 is F3, `plat.h`).
+- `slot_key()` (`ui.c:1519-1527`): `slot_write(ui.slot)` first ("the walk's: its kind and type kept, the root yours"); a **gap becomes a Minor** before the root is written, because a bare root would read as a walk degree and K_CQ would then overwrite it with that degree's chord; then `knob_set(P_CR0 + ui.slot, (5u + key) % 12u)`.
+- All 27 keys map onto the 12 pitch classes (`(5 + i) % 12`), so white and black keys alike are roots. There is no octave control here: the octave is the engine's, `voice_chord()` keeping `root_note` in C3..B3 (`amb.c:1412-1419`).
+- The key's note is announced as the slot's name: `say(slot_label(ui.slot, nm), 0)`.
+
+### ALGORITHM: the walk's character, and an instant re-walk
+
+- On `V_CHORDS` or `V_WALK`, ALGORITHM steps `P_PMODE` bits 0-1 through `Home / Wander / Free` and posts `en_prog_rewalk()` at once (`ui.c:2551-2565`), saying `WALK` with `Home: stays near home` / `Wander: roams wider` / `Free: goes anywhere`.
+- `K_WALK` (Walk page KNOB 1) does the same, keeping Loop (`ui.c:1008-1011`).
+- `C_REWALK` (`amb.c:4800`) rewrites **only the walk's slots**, never the written ones, never the gaps, and not the slot playing.
+
+### The screen: eight slots, then a keyboard
+
+- `draw_slots()` (`ui.c:5420-5445`), called for `V_CHORDS` (`ui.c:6054`):
+  - `n = loop ? prog_count() : EN_NPROG` (`ui.c:5422`, `prog_count()` `ui.c:1461-1467`) - in Loop the slots past the last filled one are not part of the progression at all.
+  - a 4x2 grid, `x = 12 + (i & 3) * 55`, `y = 30 + (i >> 2) * 46` (`ui.c:5426`).
+  - the slot the cursor is on gets an outline in `K_ACC` (`ui.c:5428-5429`); the slot sounding is filled `K_PAD` (`ui.c:5430`, `now = en_playing && i == en_prog_pos && n`); filled slots `K_PANEL`; empty ones outside `n` dimmed.
+  - a gap inside the progression prints `(HOLDS)` (`ui.c:5439`); filled slots print their name, **written in white `K_TEXT`, the walk's in teal `K_PAD`** (`ui.c:5437-5440`) - the colour is the only tell that a slot still follows the key and mode.
+  - slot numbering `1..8` in the corner (`ui.c:5432-5435`).
+- Under the slots, a keyboard strip C3..G5: 19 white keys from `WK[7] = {0, 2, 4, 5, 7, 9, 11}` at `X0 15, Y0 116`, white 11x24, black 7x14 (`ui.c:5442-5460`). The notes lit are the **cursor slot's**, as the stabs would voice them - `slot_notes()` (`ui.c:1484-1504`) takes the four notes from kind/type or from the degree plus `en_voicing()`, and for a gap walks back to the slot it holds (`*held`), drawn dimmer (`ui.c:5458-5459`), with the root marked.
+- `slot_label()` (`ui.c:1468-1480`): a written slot is named by `en_chord_label(root, kind, type)`; a walk slot is named by `en_chord_name()` over the actual voiced pitch classes (`en_chord_tones` + `en_voicing`), so a walked chord's name comes from what it really sounds like, not from the kind/type `en_walk_chord()` infers for the knobs.
+- The Walk page draws `draw_walk()` (`ui.c:5813`, blit `ui.c:6072-6092`): the **circle of fifths** with the 12 notes named round it, the current key bright, a dot for each note in the scale (`inkey[]` from `en_scale`), the eight slots' path drawn on the circle, an arrow from the previous root to the new one (`wk_root_seen()` `ui.c:5806-5811`), and, when not frozen and Change is not Hold, `en_drift * 96` dots creeping clockwise from the top showing how far the next change is (`ui.c:5822-5827`).
+- LEDs follow the same two facts: both pages light the chord-related LEDs (`ui.c:6413`, `ui.c:6872`), and the panel keyboard lights the cursor slot's root (`ui.c:6664-6666`).
+
+### Who owns the eight slots
+
+The engine owns them; the UI mirrors them.
+
+- Out: `knob_set()` writes `proj.par` and posts `en_set()` (`ui.c:949-951`), so a slot edit travels `C_SET` -> `apply()` (`amb.c:4137-4143`) and, if it is the slot playing, `slot_play(prog_pos)` makes it audible at once; `prog_publish()` then re-exports (`amb.c:1449`).
+- In: `prog_take()` (`ui.c:1506-1517`) copies `en_prog_slot[i][0..2]` into `proj.par` whenever `en_prog_gen` moves (Endless sliding, `C_REWALK`, `pool_set`'s re-walk), guarded by `en_prog_q` so a piece's own write is not thrown away mid-handshake. `ui.prog_gen` holds the last generation seen.
+- Consequence for a Hands mode: a manual chord must be posted *through* this queue (there is no direct write path that the UI can use), and every engine-side change to the slots will overwrite the UI's copy.
+
