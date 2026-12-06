@@ -2888,6 +2888,11 @@ EN_COLD static void phrase_plan(int first)                /* (1: the first; 2: a
     int i;
     if (!first && ph.drawn)
         return;                                  /* (the last phrase's plan again: a motif that comes back) */
+    if (!first && hands_on())
+        return;                                  /* (the Hands switch: a new phrase keeps the plan it has - the busy or
+                                                  * sparse B, the octave note, the velocities and the lateness are drawn
+                                                  * again only while it is off; ph_rng not stepped, so the plan is the
+                                                  * same every bar as it was) */
     ph.drawn = 1;
     ph.seed = ph_rng = ph_rng * 1664525u + 1013904223u;
     ph.busy = (uint8_t)(ph_u() < 0.5f);
@@ -3050,7 +3055,10 @@ EN_COLD static void bar_start(void)
             kick_next = lock ? kick_shape : ((ph_age + 1 >= hold && ed > 0.0f) || sec_next != sec) ? (uint8_t)kick_draw(sec_next) : kick_shape;   /* (format 29:
                                                   * the drums' amount 0, Vary 0 or Hold: the kick kept; a section
                                                   * still draws its own) */
-            ph_new_next = (uint8_t)(!lock && eb > 0.0f && ph_age + 1 >= holdb && ph_u() < 0.2f + 0.6f * eb);
+            ph_new_next = (uint8_t)(!lock && !hands_on() && eb > 0.0f && ph_age + 1 >= holdb && ph_u() < 0.2f + 0.6f * eb);   /* (the
+                                                  * Hands switch: none decided, so none is coming and the bar's own plan
+                                                  * is the phrase's as drawn - en_change_next saying so is gate 6's, by
+                                                  * the same token) */
             en_vary_turns[VY_BASS] += ph_new_next;
             ph_reset = (uint8_t)(kick_next != kick_shape || ph_new_next);
         }
