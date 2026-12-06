@@ -290,9 +290,9 @@ static void page_pos(int v, int *n, int *m)     /* (1.4.0, the user's) a page's 
 {
     static const uint8_t SEQ[9][5] = {{V_DUB, V_SONG, V_KEY}, {V_CHORD, V_CSND, V_CFILT, V_CFM, V_CLFO}, {V_TEXTURE, V_PSND, V_PFM},
                                       {V_BASS, V_BSND, V_BFM}, {V_DRUMS, V_DSND, V_HATS, V_PAT}, {V_SPACE, V_ESND},
-                                      {V_NSND, V_NVOX, V_NLFO}, {V_SETUP, V_SMODE}, {V_CHORDS, V_WALK}};
-    static const uint8_t LEN[9] = {3, 5, 3, 3, 4, 2, 3, 2, 2};   /* (1.4.0: HOME's Song page, GLO's Set page, EDIT's Walk;
-                                                  * format 36: ENV's Chord filter) */
+                                      {V_NSND, V_NVOX, V_NLFO}, {V_SETUP, V_SMODE}, {V_CHORDS, V_WALK, V_HANDS}};
+    static const uint8_t LEN[9] = {3, 5, 3, 3, 4, 2, 3, 2, 3};   /* (1.4.0: HOME's Song page, GLO's Set page, EDIT's Walk;
+                                                  * format 36: ENV's Chord filter; EDIT's third, the Hands page) */
     int s, i;
     for (s = 0; s < 9; s++)
         for (i = 0; i < LEN[s]; i++)
@@ -1552,9 +1552,12 @@ static void edit_released(uint32_t held)
         en_next();
         say("NEXT CHORD", en_playing ? "ON THE BAR" : 0);
         card_show("NEXT CHORD", en_playing ? "on the bar" : "", K_PULSE, 0);
-    } else if (ui.view == V_CHORDS) {            /* tapped again: the Walk page (1.4.0, the user's), then back */
+    } else if (ui.view == V_CHORDS) {            /* tapped again: the Walk page (1.4.0, the user's), the Hands page,
+                                                  * then back */
         set_view(V_WALK);
     } else if (ui.view == V_WALK) {
+        set_view(V_HANDS);                       /* (EDIT a third time: the Hands page) */
+    } else if (ui.view == V_HANDS) {
         set_view(V_CHORDS);
     } else {
         if (ui.perf) {                           /* (a page's button leaves PERFORM: the keys the scale again) */

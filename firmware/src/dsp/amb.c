@@ -467,6 +467,9 @@ EN_COLD void en_param_text(int i, int v, char *b)
         s = ETIME_NAME[(unsigned)v < 6u ? v : 0];
     else if (i == P_MIDI)
         s = ONOFF[v ? 1 : 0];
+    else if (i == P_HANDS)
+        s = ONOFF[v ? 1 : 0];                  /* (the Hands switch: Off, On - the Hands page's KNOB 1, and the cue
+                                                  * editor's word for its two values; the text alone, nothing engine-side) */
     else if (i == P_CVOICE)
         s = EN_CV_NAME[(unsigned)v < EN_NCV ? v : 0];
     else if (i == P_PVOICE)

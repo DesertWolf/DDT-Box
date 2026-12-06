@@ -2,7 +2,8 @@
 # move up a slot (a gap stays a gap) and the walk writes slot 8. KNOB 1 the slot, the keys its root (a walk's chord
 # keeps its kind and type), KNOB 2 its kind (Empty: a gap), KNOB 3 its type, KNOB 4 Play: Endless or Loop (the slots
 # in turn, nothing new); ALGORITHM the walk's character (Home, Wander, Free), its chords walked again at once (yours
-# and the gaps kept). EDIT again: the Walk page (1.4.0), again back; EDIT held: the next chord; kept by the piece
+# and the gaps kept). EDIT again: the Walk page (1.4.0), the Hands page, again back; EDIT held: the next chord; kept by
+# the piece
 listen
 wait 3000
 tap EDIT
@@ -34,6 +35,11 @@ expect par88 2
 turn ALGO -1
 wait 300
 expect par88 1
+# (the Hands page: EDIT's third, its own scenario in hands_page.amb) here only that the cycle comes back to the Chords
+# page through it
+tap EDIT
+wait 300
+expect view 32
 tap EDIT
 wait 300
 expect view 15
