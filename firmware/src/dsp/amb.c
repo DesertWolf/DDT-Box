@@ -2017,6 +2017,12 @@ EN_COLD static void hats_home(void)                     /* Hits: the shaker's co
 
 EN_COLD static void hats_evolve(void)                   /* a shaker step trades places, or one more or less */
 {
+    if (hands_on())
+        return;                                          /* (the Hands switch: the hats as the piece laid them - no step
+                                                        * trading places, none gained or lost, en_vary_turns[VY_DRUMS]
+                                                        * not counted; hats_publish() and hats_home() are the hand's
+                                                        * ways in - the Hits knob and the pattern page - and go through
+                                                        * either way) */
     en_vary_turns[VY_DRUMS]++;
     if (frand() < 0.6f) {
         int a = irand(11), t = hat_order[a];

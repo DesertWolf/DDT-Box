@@ -1791,6 +1791,13 @@ static int expect(const char *what, const char *val)
         got = (int)en_mo_count[EN_MO_KICK];
     else if (!strcmp(what, "nextchange"))        /* a change said to be coming (en_change_next: 1 the plan, 2 the kick, 4 the section) */
         got = (int)en_change_next;
+    else if (!strcmp(what, "hatmask"))           /* the bar's shaker steps (en_lane_sh) */
+        got = (int)en_lane_sh;
+    else if (!strcmp(what, "openmask"))          /* ... and its open hat's (en_lane_op) */
+        got = (int)en_lane_op;
+    else if (!strcmp(what, "hatturns"))          /* how many times the hats have been evolved (en_vary_turns[2]: VY_DRUMS,
+                                                  * which only hats_evolve() counts - amb.c's VY_* enum is not the host's) */
+        got = (int)en_vary_turns[2];
     else if (!strncmp(what, "par", 3)) {        /* parN: parameter N (amb.h P_*) */
         int k = atoi(what + 3);
         if (k < 0 || k >= P_NPARAMS) {
