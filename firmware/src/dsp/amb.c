@@ -1893,6 +1893,10 @@ EN_COLD static void stabs_home(void)                    /* Stabs: one a bar .. s
 
 EN_COLD static void stabs_evolve(void)                  /* the pattern turns a step, or gains or loses a stab */
 {
+    if (hands_on())
+        return;                                          /* (the Hands switch: the pattern as the knob drew it - no turn
+                                                        * of a step, no stab gained or lost, and en_stab_turns not
+                                                        * counted, Vary's own tally of what turned) */
     en_stab_turns++;
     if (frand() < 0.6f) {
         stab_rot = (stab_rot + (frand() < 0.5f ? 1 : 15)) % 16;
@@ -1920,11 +1924,12 @@ EN_COLD static void stabs_bar(void)                     /* this bar's stabs: the
     first = 1;
     for (i = 0; i < 16; i++)
         if (p >> i & 1u) {
-            if (first || frand() >= 0.3f * fm_minf(lay_a[VY_CHORD], vary_m))
+            if (first || hands_on() || frand() >= 0.3f * fm_minf(lay_a[VY_CHORD], vary_m))   /* (the Hands switch: no
+                                                 * gaps - every stab of the pattern played, the first one always) */
                 out |= 1u << i;
             first = 0;
         }
-    if (sec != SEC_BREAK && frand() < 0.5f * fm_minf(lay_a[VY_CHORD], vary_m))   /* (1.3.0: now and then a bar with none: the echo
+    if (!hands_on() && sec != SEC_BREAK && frand() < 0.5f * fm_minf(lay_a[VY_CHORD], vary_m))   /* (1.3.0: now and then a bar with none: the echo
                                                       * carries it; ~20% at Vary 40) */
         out = 0;
     en_stab_pat = out;
@@ -3258,9 +3263,11 @@ EN_COLD static void tick(void)
             uint32_t later = spat >> (st + 1);
             /* (format 30, the user's: Vary 0 no variation at all) the throws as the chord's amount (Vary plus its trim):
              * none at 0 or Hold; as the looseness had them at the piece's own (P_TVARY), more or fewer either side */
-            int last = !later, thr = (fill && last) ||
+            int last = !later, thr = (fill && last) || (!hands_on() &&
                                      frand() < fm_minf(0.12f * loose() * (sec == SEC_BREAK ? 1.5f : 1.0f) * throw_mul *
-                                                       fm_minf(100.0f * lay_a[VY_CHORD] / (float)par[P_TVARY], 3.0f), 0.6f);
+                                                        fm_minf(100.0f * lay_a[VY_CHORD] / (float)par[P_TVARY], 3.0f), 0.6f));   /* (the Hands
+                                                 * switch: no throw drawn - PERFORM's, the FX's and the outro's own land,
+                                                 * and so does a fill's, fills being gate 6's) */
             float vel = st == (int)__builtin_ctz(spat) ? 0.9f + 0.1f * frand() : 0.65f + 0.25f * frand();
             if (dhit(5, st, &vel)) {            /* (lane 5: Chance 0 the lane silent, the unaccented quieter) */
                 if (!(mutes & EN_M_CHORD))
