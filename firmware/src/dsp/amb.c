@@ -2655,24 +2655,36 @@ EN_COLD static void mixer_tick(void)                     /* each sixteenth: new 
     int i;
     if (!mx_act)
         return;
-    for (i = 0; i < MX_N; i++) {
-        if (mx_due[i] > sixteenth + mx_six(70.0f))   /* (a new start: the count from 0 again) */
-            mx_due[i] = sixteenth + (uint32_t)(mx_u() * (float)mx_six(20.0f));
-        if (sixteenth < mx_due[i] || rest || mx_rd <= 0.0f || (MX_LO[i] == 0.0f && MX_HI[i] == 0.0f))
-            continue;
-        {
-            const float iv = 10.0f + 50.0f * mx_u() * mx_u(), w = 0.3f + 0.7f * mx_u();
-            const float t = (mx_u() < 0.5f ? MX_LO[i] : MX_HI[i]) * m * w;
-            mx_t[i] = t;
-            mx_r[i] = fm_fabsf(t - mx_c[i]) / (iv * (0.4f + 0.6f * mx_u()) * EN_SR);
-            mx_due[i] = sixteenth + mx_six(iv);
-            mx_count(sixteenth);
+    if (!hands_on()) {                           /* (step 2, gate 9: Drift's places not drawn afresh while the switch is
+                                                  * held - mx_t[i] and mx_r[i] stay where they are, so what is already
+                                                  * under way glides to where it was going and the mix holds there rather
+                                                  * than wandering on, mx_u() not drawn and en_mx_moves not counted; the
+                                                  * moves' stages below go through either way, and the Mixer's own faders
+                                                  * and knobs reach the parts as ever - mx_act, mixer_step() and the
+                                                  * rides' gliding being untouched) */
+        for (i = 0; i < MX_N; i++) {
+            if (mx_due[i] > sixteenth + mx_six(70.0f))   /* (a new start: the count from 0 again) */
+                mx_due[i] = sixteenth + (uint32_t)(mx_u() * (float)mx_six(20.0f));
+            if (sixteenth < mx_due[i] || rest || mx_rd <= 0.0f || (MX_LO[i] == 0.0f && MX_HI[i] == 0.0f))
+                continue;
+            {
+                const float iv = 10.0f + 50.0f * mx_u() * mx_u(), w = 0.3f + 0.7f * mx_u();
+                const float t = (mx_u() < 0.5f ? MX_LO[i] : MX_HI[i]) * m * w;
+                mx_t[i] = t;
+                mx_r[i] = fm_fabsf(t - mx_c[i]) / (iv * (0.4f + 0.6f * mx_u()) * EN_SR);
+                mx_due[i] = sixteenth + mx_six(iv);
+                mx_count(sixteenth);
+            }
         }
     }
     if (ev_st && ev_at > sixteenth + 40u * 16u)  /* (a new start: the move let go) */
         ev_st = 0, ev_a = 0.0f, ev_kind = 0;
-    if (!ev_st && !(sixteenth & 15u) && mx_m > 0.0f && main && !rest && (sec == SEC_FULL || sec == SEC_GROOVE) &&
-        mo_u() < mo_rate(motion) * 16.0f * step_len / (60.0f * EN_SR)) {
+    if (!ev_st && !hands_on() && !(sixteenth & 15u) && mx_m > 0.0f && main && !rest && (sec == SEC_FULL || sec == SEC_GROOVE) &&
+        mo_u() < mo_rate(motion) * 16.0f * step_len / (60.0f * EN_SR)) {   /* (the Hands switch: no move drawn - neither the
+                                                  * swell of the echo send and the feedback with it nor a part out and
+                                                  * back; one already under way runs its stages out below, and ev_st and
+                                                  * en_mx_ev being what they were is why this gate is read through
+                                                  * en_mx_moves and en_mx_ev rather than through what is heard) */
         /* (format 31: Motion's, from the Mixer's: the pings, the hats and the noise right out, the chord and the bass
          * down 12 dB, never out (the bass the less likely the lower Motion); the kick not here: its own drop-out) */
         static const float SW[EN_NPART] = {3.0f, 2.0f, 0.0f, 0.0f, 2.0f, 1.0f};

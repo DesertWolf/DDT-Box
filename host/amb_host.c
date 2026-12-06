@@ -1802,6 +1802,10 @@ static int expect(const char *what, const char *val)
         got = (int)en_bar_fifth;
     else if (!strcmp(what, "octnote"))           /* which of this bar's bass notes is an octave up, -1 for none (en_bass_octn) */
         got = (int)en_bass_octn;
+    else if (!strcmp(what, "mixmoves"))          /* mixer moves begun (en_mx_moves: Drift's places and Motion's moves) */
+        got = (int)en_mx_moves;
+    else if (!strcmp(what, "mxmove"))            /* the move under way now (en_mx_ev: 0 none, 1 out and back, 2 a swell) */
+        got = (int)en_mx_ev;
     else if (!strncmp(what, "par", 3)) {        /* parN: parameter N (amb.h P_*) */
         int k = atoi(what + 3);
         if (k < 0 || k >= P_NPARAMS) {
