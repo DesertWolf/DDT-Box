@@ -4453,6 +4453,7 @@ EN_COLD static void regrow(void)                        /* a new piece: fresh lo
     sec_next = SEC_FULL;
     chord_bars = 0;
     change_pending = 0;
+    en_jump_next = -1;                            /* (the chord jump: a new piece has nothing waiting) */
 }
 
 static void notes_off(void)
@@ -4730,6 +4731,7 @@ EN_COLD static void play_start(int from_top)
         noise_pattern();
         phrase_plan(1);
         en_change_next = 0;
+        en_jump_next = -1;                        /* (the chord jump: a run from the top has nothing waiting) */
     }
     pulse_left = 0.0f;
     tick_wait = 0;
@@ -4784,6 +4786,7 @@ EN_COLD static void tr_restart(void)
     noise_pattern();
     phrase_plan(1);
     en_change_next = 0;
+    en_jump_next = -1;                            /* (the chord jump: the new piece has nothing waiting) */
 }
 
 /* a master action turned: the parameters it moves, applied again as heard (Filter: read by render_chunk) */
