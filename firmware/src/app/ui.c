@@ -37,7 +37,7 @@
  * pages, the layer's button pressed again) */
 enum { V_DUB, V_CHORD, V_TEXTURE, V_BASS, V_DRUMS, V_SPACE, V_SETUP, NPAGES, V_MIX = NPAGES, V_CSND, V_PSND, V_BSND,
        V_DSND, V_CFM, V_PFM, V_BFM, V_CHORDS, V_PAT, V_PERF, V_KEY, V_NSND, V_ESND, V_NSND2, V_CLFO, V_NLFO, V_HATS, V_NVOX,
-       V_STRIP, V_SONG, V_SMODE, V_WALK, V_SIREN, V_CFILT, NVIEWS };
+       V_STRIP, V_SONG, V_SMODE, V_WALK, V_SIREN, V_CFILT, V_HANDS, NVIEWS };
 /* (V_PERF: PERFORM's knobs, the Arrangement page; V_STRIP a part's white key held (V_MIX, white 6 held, gone).
  * V_SONG (1.4.0, the user's: song structure): HOME again, the piece's song (its Intro, Main, Outro, Kind), HOME's
  * second; V_SMODE: GLO again, the Set page (Song mode till 1.5.0: Mode, Endless, Song, Set; the pieces by name),
@@ -47,20 +47,24 @@ enum { V_DUB, V_CHORD, V_TEXTURE, V_BASS, V_DRUMS, V_SPACE, V_SETUP, NPAGES, V_M
  * till it's let go. V_KEY: HOME again, the key and the tempo, the Form page's second. V_CLFO, V_NLFO (1.4.0): the chord's LFO, ENV a fourth time (after its FM page), and
  * the noise's, SAVE a third time; for now, till the big redesign). V_CFILT (format 36, the user's: "a page dedicated to
  * the filter"): the chord's filter, ENV a third time (Chord, Chord voice, Chord filter, Chord FM, Chord LFO): Cutoff,
- * Reso, Env and Env decay; the Chord voice page keeps Attack and Decay. Its number the last: the others kept */
+ * Reso, Env and Env decay; the Chord voice page keeps Attack and Decay. Its number the last: the others kept.
+ * V_HANDS (the Hands switch's own page): EDIT a third time, after the Walk page: the eight slots as the keys play
+ * them (the white keys jump a slot to sound at the next bar), the switch itself on KNOB 1 and Play (Auto or Pattern)
+ * on KNOB 2. Its number the last now, the others kept: no save holds a page's number (a piece's saved "view" is its
+ * screen - app.h's screen, ui_screen_ok's six - never its page), so a new one at the end reaches no older save */
 /* (1.4.0, the user's: the names; the identifiers kept: V_DUB the Form page, HOME's; V_SPACE the Dub page, FX's, the echo
  * and the plate; V_PERF the Arrangement page, SEL's, PERFORM's that was. The layers' pages: each its part, then its
  * voice, then FM: V_DSND the Kick page, V_HATS the hats' (SEQ a third time), V_NVOX the Noise voice (SAVE again)) */
-static const char *const VIEW_NAME[NVIEWS] = {"Form", "Chord", "Pings", "Bass", "Drums", "Dub", "Setup", "Mix",
+static const char *const VIEW_NAME[] = {"Form", "Chord", "Pings", "Bass", "Drums", "Dub", "Setup", "Mix",
                                               "Chord voice", "Pings voice", "Bass voice", "Kick",
                                               "Chord FM", "Pings FM", "Bass FM", "Chords", "Pattern", "Arrangement", "Key", "Noise",
                                               "Echo", "Noise space", "Chord LFO", "Noise LFO", "Hats", "Noise voice",
-                                              "Strip", "Song", "Set", "Walk", "Siren", "Chord filter"};
+                                              "Strip", "Song", "Set", "Walk", "Siren", "Chord filter", "Hands"};
 #define B_NONE 0xFFu
-static const uint8_t VIEW_BTN[NVIEWS] = {B_HOME, B_ENV, B_ARP, B_LFO, B_SEQ, B_FX, B_GLO, B_NONE, B_NONE, B_NONE, B_NONE,
+static const uint8_t VIEW_BTN[] = {B_HOME, B_ENV, B_ARP, B_LFO, B_SEQ, B_FX, B_GLO, B_NONE, B_NONE, B_NONE, B_NONE,
                                          B_NONE, B_NONE, B_NONE, B_NONE, B_NONE, B_NONE, B_NONE, B_NONE, B_SAVE, B_NONE, B_NONE,
                                          B_NONE, B_NONE, B_NONE, B_NONE, B_NONE, B_NONE, B_NONE, B_NONE, B_NONE,
-                                         B_NONE};
+                                         B_NONE, B_NONE};
 /* HOME's screen views (the stored numbers; 3 and 4 gone, 1.4.0): ui_screen_ok */
 enum { SCR_RIPPLES = 0, SCR_SCOPE = 1, SCR_SPEC = 2, SCR_TAPE = 5 };
 #define SCR_N 4
@@ -203,7 +207,7 @@ static int pat_lane(int r)                     /* a row's engine lane (lane 0 fo
     return (unsigned)r < PAT_ROWS ? PAT_LANE[r] : 0;
 }
 _Static_assert(P_NPARAMS <= K_LEDS, "the knobs' own codes must come after the parameters");
-static const uint16_t VIEW_KNOB[NVIEWS][4] = {
+static const uint16_t VIEW_KNOB[][4] = {
     {K_ENERGY, P_VARY, P_MOTION, P_MOVE},      /* (1.4.0, the user's: Energy here alone (the Arrangement page's
                                                   * until its Width); the Filter on SELECT only; the old Drift the Chord
                                                   * page's Change; format 30, the fourth Drift, how much the sound moves) */
@@ -264,7 +268,15 @@ static const uint16_t VIEW_KNOB[NVIEWS][4] = {
                                                   * piece's own, Reso; Env, how far each stab opens it (the voice's own
                                                   * at 0, none at the left, twice at the right), Env decay, how quickly
                                                   * it closes (REPORT-stabenv) */
+    {P_HANDS, P_DMODE, K_NONE, K_NONE},          /* (the Hands page) KNOB 1 the switch (Off, On), KNOB 2 Play: Auto or
+                                                  * Pattern (the Pattern page's fourth knob, the same parameter here);
+                                                  * KNOB 3 and KNOB 4 free: the page's own job is the keys */
 };
+#define VIEWSN(a) ((int)(sizeof a / sizeof a[0]))   /* (a per-view table: its rows counted from what's written, so a
+                                                  * page added to the enum without its row cannot compile) */
+_Static_assert(VIEWSN(VIEW_NAME) == NVIEWS, "the views: a name each");
+_Static_assert(VIEWSN(VIEW_BTN) == NVIEWS, "the views: a button each (B_NONE: none of its own)");
+_Static_assert(VIEWSN(VIEW_KNOB) == NVIEWS, "the views: four knobs each");
 static const uint16_t STRIP_PAR[NSTRIP][4] = {
     {P_CHORD, P_CECHO, P_CPLATE, P_CLOW}, {P_PINGS, P_PECHO, P_PPLATE, P_PLOW}, {P_BASS, P_BECHO, P_BPLATE, P_BLOW},
     {P_KLVL, P_KECHO, P_KPLATE, P_KLOW}, {P_HATSLVL, P_DECHO, P_DPLATE, P_DLOW}, {P_CRACKLE, P_NECHO, P_NPLATE, P_NLOW}};
@@ -298,7 +310,7 @@ static const char *view_name(int v)              /* a page's name (a strip's: it
     static const char *const RN[EN_NSIR] = {"Wail siren", "Whoop siren", "Hi-lo siren", "Laser siren"};
     return v == V_STRIP ? SN[strip_part] : v == V_SIREN ? RN[sir_page % EN_NSIR] : VIEW_NAME[v];
 }
-static const char *const KNOB_LABEL[NVIEWS][4] = {
+static const char *const KNOB_LABEL[][4] = {
     {"Energy", "Vary", "Motion", "Drift"},
     {"Density", "Throws", "Change", "Vary"},
     {"Density", "Vary", "", ""},
@@ -335,10 +347,12 @@ static const char *const KNOB_LABEL[NVIEWS][4] = {
     {"Walk", "Change", "", ""},
     {"Pitch", "Rate", "Depth", "Echo"},
     {"Cutoff", "Reso", "Env", "Env decay"},
+    {"Hands", "Play", "", ""},                   /* (the Hands page: the switch, and Play (Auto or Pattern) as the
+                                                  * Pattern page's fourth; the keys jump a slot to sound) */
 };
 /* what each knob does, a line: under the big ring in the middle while it's being turned (each fits 228 px: the
  * host's expect helpfit) */
-static const char *const KNOB_HELP[NVIEWS][4] = {
+static const char *const KNOB_HELP[][4] = {
     {"Sparse and dry, to busy and bright", "How much the loop changes: held to restless",
      "How much the arrangement changes", "How much the sound moves: still to restless"},
     {"Stabs a bar, one to six", "How often a stab is thrown to the echo", "How long a chord lasts",
@@ -393,7 +407,10 @@ static const char *const KNOB_HELP[NVIEWS][4] = {
     {"Up or down an octave", "How fast it goes round", "How far its pitch swings", "Into the echo; past half, repeats stack"},
     {"Darker, or brighter, than the piece's own", "The filter's resonance", "How far each stab opens it; left: not at all",
      "How quickly it closes again: quick to slow"},
+    {"Nothing changes by itself: your hands do", "Auto patterns, or your own", "", ""},   /* (the Hands page) */
 };
+_Static_assert(VIEWSN(KNOB_LABEL) == NVIEWS, "the views: a label for each knob");
+_Static_assert(VIEWSN(KNOB_HELP) == NVIEWS, "the views: a help line for each knob");
 /* (format 34) the siren page's help, each siren its own (the big ring's, as KNOB_HELP's) */
 static const char *const SIR_HELP[EN_NSIR][4] = {
     {"Up or down an octave, on the key's notes", "One wail held, a note value (4 bars)",
