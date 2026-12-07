@@ -148,6 +148,43 @@ wait 200
 said EMPTY SLOT
 expect jumpnext -1
 expect progpos 7
+# (the ring's going, with the page's) a knob's big ring is drawn as part of the page's own redraw, as on the Pattern
+# page, and the page is drawn for it - so its going changes what the page is drawn for and one last redraw leaves the
+# page whole. It used to stay on: the ring's disc and arc frozen over the slots, nothing there having changed to ask
+# for a redraw
+tap PLAY
+wait 1400
+expect playing 0
+spin K1 -1
+wait 300
+said Hands Off
+spin K1 1
+wait 300
+said Hands On
+expect par176 1
+expect bigring 1                        # (the ring up over the eight slots)
+expect blits !=-1                       # (and the page redrawing for it, as the Pattern page's does)
+shot hands_ring.png
+wait 1300                               # (OCT_SHOW 1200 + OCT_FADE 250, the last click's)
+expect bigring 0                        # (gone)
+expect blits >0                         # (and the page redrawn once more after it: that is the redraw that clears it)
+wait 400
+expect blits 0                          # (the page quiet again: it does not draw for the ring for ever)
+shot hands_ring_gone.png
+tap EDIT
+wait 300
+expect view 15
+tap EDIT
+wait 300
+expect view 29
+tap EDIT
+wait 300
+expect view 32
+wait 1600                               # (the peek's numbers gone: the page as itself, with no ring ever shown)
+expect bigring 0
+# (hands_ring_gone.png is hands_clean.png, pixel for pixel: the page with the ring gone is the page arrived at with
+# none ever shown - no ring's disc, no arc, the eight slots whole)
+shot hands_clean.png
 # (PERFORM keeps its keys) SEL: white 4 mutes the kick, it is not the page's slot 5
 tap SEL
 wait 300

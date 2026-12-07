@@ -6140,10 +6140,14 @@ static void draw_main(void)
         h = hash(h, (uint32_t)en_jump_next + 1u);  /* (and as one is said, and as it is gone) */
         for (i = 0; i < EN_NPROG; i++)
             h = hash(h, (uint32_t)proj.par[P_CR0 + i] | (uint32_t)proj.par[P_CQ0 + i] << 4 | (uint32_t)proj.par[P_CX0 + i] << 8);
-        if (h != ui.sig[1] || big_on(now)) {
+        h = hash(h, (uint32_t)oct_ring_on(now) | (uint32_t)big_on(now) << 8);   /* (as the Pattern page's: the ring
+                                                  * is part of what the page is drawn for, so its going changes the
+                                                  * signature and one last redraw leaves the page whole) */
+        if (h != ui.sig[1] || oct_ring_on(now) || big_on(now)) {
             ui.sig[1] = h;
             main_begin(K_BG);
             draw_hands();
+            draw_oct(now);
             draw_big(now);
             cv_blit(0, MAIN_Y);
         }
