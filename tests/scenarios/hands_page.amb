@@ -1,0 +1,162 @@
+# (the Hands page) EDIT's third: the Chords page, the Walk page, the Hands page, back again - and the page's own job:
+# its eight white keys, a slot each (C3 D3 E3 F3 G3 A3 B3 C4, the panel's order: slot 1 .. slot 8), each one that slot
+# jumped to (en_jump): it sounds on the next barline, a jump said after another saying that one off. KNOB 1 the switch
+# (Hands Off: the piece changes by itself as ever; Hands On: nothing does - your hands do), KNOB 2 Play (the Pattern
+# page's Drum play, the same parameter), KNOB 3 and 4 none. A gap's key says so and does nothing; its key dark on the
+# panel, the filled slots' keys lit (which jumps there are is felt before it is read). A jump to a gap waits as nothing
+# (the engine's own, tests/scenarios/hands_jump.amb, is what the page's key sets up); a hand action is never rested, so
+# the keys jump with the switch off as well as on. PERFORM keeps its keys (the mutes), as on the Pattern and Chords
+# pages. With the switch on the header carries a small gold H, on every page. The page's look - the eight slots, the one
+# sounding lit, the one a jump waits for outlined in gold, a gap dim - is shot for the eye.
+listen
+wait 3000
+tap EDIT
+wait 400
+expect view 15
+tap EDIT
+wait 300
+expect view 29
+tap EDIT
+wait 300
+expect view 32
+said Hands page: Hands Off, Play Auto
+said_none Hands On
+shot hands_off.png
+# (KNOB 1 the switch, KNOB 2 Play: the Pattern page's Drum play, the same parameter; 3 and 4 none)
+spin K1 1
+wait 300
+said Hands On
+expect par176 1
+expect epar176 1
+shot hands_on.png
+spin K2 1
+wait 300
+said Play Pattern
+expect par105 1
+spin K2 -1
+wait 300
+said Play Auto
+expect par105 0
+# (the keys lit: the slots holding a chord, and only the page's eight) C3 D3 E3 F3 G3 A3 B3 C4; the ninth white key
+# (D4) dark, the blacks dark (a black key is none of the page's)
+expect litkey0 1
+expect litkey2 1
+expect litkey4 1
+expect litkey6 1
+expect litkey7 1
+expect litkey9 1
+expect litkey11 1
+expect litkey12 1
+expect litkey14 0
+expect litkey1 0
+expect jumpnext -1
+expect progpos 0
+# (the bar's own bargain) the piece stopped and started again from the top: bar 1, nothing waiting (a jump said before a
+# stop does not follow the run into its restart - the engine's own, hands_jump.amb)
+tap PLAY
+wait 400
+expect playing 0
+tap PLAY
+wait 400
+expect playing 1
+expect jumpnext -1
+expect progpos 0
+# slot 4 (F3: the walk's degree 1, Fm7) said early in bar 2: it sounds on bar 3's downbeat - not on bar 2, not a bar
+# late
+bar 1
+wait 400
+expect sixteenths <32
+tapkey w3
+wait 200
+said Fm7
+expect jumpnext 3
+expect progpos 0
+expect sixteenths <32
+shot hands_queued.png
+bar 2
+wait 300
+expect progpos 3
+expect jumpnext -1
+expect sixteenths <48
+# (another saying another off) slot 3 said (Cm7), then slot 5 (Bb7): the barline sounds slot 5
+tapkey w2
+wait 200
+said Cm7
+expect jumpnext 2
+tapkey w4
+wait 200
+said Bb7
+expect jumpnext 4
+expect progpos 3
+bar 3
+wait 300
+expect progpos 4
+expect jumpnext -1
+expect sixteenths <64
+# (the eight, and no more) the ninth white key and a black key: nothing said, nothing waiting, the chord as it was
+tapkey w8
+wait 200
+expect jumpnext -1
+expect progpos 4
+tapkey b5
+wait 200
+expect jumpnext -1
+expect progpos 4
+# (the switch off, and a hand is still a hand) with Hands Off the piece changes by itself as ever, and the key jumps
+# too: slot 8 (C4, Gm7) said in bar 4 sounds on bar 5's downbeat
+spin K1 -1
+wait 300
+said Hands Off
+expect par176 0
+expect sixteenths <64
+tapkey w7
+wait 200
+said Gm7
+expect jumpnext 7
+bar 4
+wait 300
+expect progpos 7
+expect jumpnext -1
+# (a gap: its key says so, does nothing, and is dark) the Chords page's own way - its slot 3 emptied - round the ring
+# back to the Hands page
+tap EDIT
+wait 300
+expect view 15
+turn K1 2
+wait 200
+said Slot 3
+spin K2 -100
+wait 200
+said Chord Empty
+expect par66 0
+expect par74 0
+tap EDIT
+wait 300
+expect view 29
+tap EDIT
+wait 300
+expect view 32
+expect litkey4 0
+expect litkey6 1
+expect litkey7 1
+spin K1 1
+wait 300
+expect par176 1
+shot hands_gap.png
+tapkey w2
+wait 200
+said EMPTY SLOT
+expect jumpnext -1
+expect progpos 7
+# (PERFORM keeps its keys) SEL: white 4 mutes the kick, it is not the page's slot 5
+tap SEL
+wait 300
+expect view 17
+tapkey w3
+wait 200
+said KICK OFF
+expect mutes 8
+expect jumpnext -1
+expect progpos 7
+# (the page's knobs' help fits under the ring)
+expect helpfit 0
