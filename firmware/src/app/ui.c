@@ -1473,6 +1473,9 @@ static int fx_key(uint32_t key, int down)        /* 1: the key was an effect's *
  * Endless (slot 1 playing; on, all move up and the walk writes slot 8) or Loop (the slots in turn, to the last
  * that isn't a gap). The engine holds them (it writes the walk's): prog_take mirrors them into the project.
  * EDIT again, or any page's button: back. EDIT held: the next chord */
+static const uint8_t STEP_KEY[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};   /* the white keys
+                                                  * (the Pattern page's row's sixteen steps; the Hands page's eight: the
+                                                  * first eight, C3 .. E4) */
 #define NEXT_HOLD 500u
 static int prog_count(void)                      /* how far the slots run (Loop): to the last that isn't a gap */
 {
@@ -1543,6 +1546,23 @@ static void slot_key(uint32_t key)               /* the Chords page: a key, the 
     knob_set(P_CR0 + ui.slot, (int)((5u + key) % 12u));
     say(slot_label(ui.slot, nm), 0);
 }
+static void hands_key(uint32_t key)              /* (the Hands page) a white key: that slot, jumped to - it sounds on
+                                                  * the next bar (en_jump: firmware/src/dsp/amb.c); a gap: said, and
+                                                  * nothing (the engine would land it as nothing too) */
+{
+    int i;
+    char nm[16];
+    for (i = 0; i < 8; i++)                      /* the page's eight: STEP_KEY's first eight white keys (C3 .. E4) */
+        if (STEP_KEY[i] == (int)key) {
+            if (slot_is_gap(i)) {
+                say("EMPTY SLOT", 0);
+                return;
+            }
+            en_jump(i);
+            say(slot_label(i, nm), 0);           /* the chord coming, named now: the engine says it again as it lands */
+            return;
+        }
+}
 static uint8_t edit_new;                         /* EDIT held on: the new progression made this hold */
 static void edit_released(uint32_t held)
 {
@@ -1575,7 +1595,6 @@ static void edit_released(uint32_t held)
  * that step accented; KNOB 2 the accents' strength, KNOB 3 the row's lane's chance, KNOB 4 Play: Auto (generated, as
  * ever) or Pattern. The first edit takes the pattern over from what Auto plays (the stabs' the bar's en_stab_pat, the
  * bass's its bar as the engine exports it). The arrangement still takes lanes out (a Break, a fill) */
-static const uint8_t STEP_KEY[16] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};   /* the white keys */
 static uint32_t auto_steps(int d)              /* an engine lane's Auto: the drums' the generated drum_pat, the stabs'
                                                   * the bar's en_stab_pat, the bass's its bar as the engine exports it
                                                   * (en_lane[5]: the bass bus's steps, out when the part is muted or its
@@ -2531,6 +2550,14 @@ static void input(void)
                     slot_key(i);
                 continue;
             }
+            if (ui.view == V_HANDS && !ui.perf) {   /* the Hands page: its eight white keys, a slot each, jumped to;
+                                                  * the rest do nothing (the scale editor is what they do elsewhere, and
+                                                  * here they are the page's own job); REC (the effects grid) and
+                                                  * PERFORM keep their priority, as on the Pattern page */
+                if (down)
+                    hands_key(i);
+                continue;
+            }
             if (ui.perf)
                 perf_key(i, (int)(keys >> i & 1u));
             else if (keys >> i & 1u)
@@ -3209,7 +3236,8 @@ static void draw_header(void)
         h = hash(h, (uint32_t)((en_bars & 3u) == 0u) | (en_phrase_bar == 7 && en_change_next ? (now / 200u) & 1u : 0u) << 1);
     if (song)
         h = hash(h, (uint32_t)((float)en_bars * (1.0f / 16.0f) * 224.0f / (float)en_song_be) | en_song_be << 12 | en_song_bo << 22);
-    h = hash(h, (uint32_t)clip | (uint32_t)(ui.solo != 0) << 1 | (uint32_t)en_frozen << 2 | (uint32_t)en_tr_cue << 3);
+    h = hash(h, (uint32_t)clip | (uint32_t)(ui.solo != 0) << 1 | (uint32_t)en_frozen << 2 | (uint32_t)en_tr_cue << 3 |
+                 (uint32_t)(proj.par[P_HANDS] != 0) << 4);
     if (h == ui.sig[0])
         return;
     ui.sig[0] = h;
@@ -3269,14 +3297,16 @@ static void draw_header(void)
             cv_text(x, 8, &FONT_XS, "EXT", K_DIM);
             x -= 6;
         }
-        {   /* (1.4.0, the user's) dub hold, Lock and a solo: at the right end, in red (SOLO in the clap's colour) */
-            static const char *const W[3] = {"SOLO", "LOCK", "HOLD"};
-            const int on[3] = {ui.solo != 0, ui.lock != 0, en_frozen != 0};
+        {   /* (1.4.0, the user's) dub hold, Lock and a solo: at the right end, in red (SOLO in the clap's colour);
+             * (the Hands page's plan) and the Hands switch on: a small gold H, on every page - a chord is coming on
+             * the keys, whatever page you are looking at */
+            static const char *const W[4] = {"SOLO", "LOCK", "HOLD", "H"};
+            const int on[4] = {ui.solo != 0, ui.lock != 0, en_frozen != 0, proj.par[P_HANDS] != 0};
             int k;
-            for (k = 0; k < 3; k++)
+            for (k = 0; k < 4; k++)
                 if (on[k]) {
                     x -= text_w(&FONT_XS, W[k]);
-                    cv_text(x, 8, &FONT_XS, W[k], k ? K_FROST : K_CLAP);
+                    cv_text(x, 8, &FONT_XS, W[k], k == 0 ? K_CLAP : k == 3 ? K_ACC : K_FROST);
                     x -= 6;
                 }
         }
@@ -5502,6 +5532,33 @@ static void draw_slots(void)
     }
 }
 
+/* (the Hands page, EDIT's third) the eight slots as the page's eight white keys play them: each key a slot, jumped to,
+ * sounding on the next bar (en_jump). The two rows and the boxes as the Chords page's; the slot sounding lit (teal, as
+ * its walk's), the slot a jump is waiting for outlined in gold, a gap dim (its key says so, and does nothing); the
+ * switch's own word across the top, the keys' bargain along the bottom */
+static void draw_hands(void)
+{
+    int i;
+    char nm[16];
+    text_c(120, MAIN_SHIFT - 1, &FONT_XS, proj.par[P_HANDS] ? "HANDS ON" : "HANDS OFF", proj.par[P_HANDS] ? K_ACC : K_DIM);
+    for (i = 0; i < EN_NPROG; i++) {
+        int32_t x = 12 + (i & 3) * 55, y = 30 + (i >> 2) * 46;   /* (the Chords page's two rows, the same places) */
+        int filled = !slot_is_gap(i), now = en_playing && i == en_prog_pos;
+        char d[2];
+        if (en_jump_next == i)
+            cv_round(x - 2, y - 2, 54, 38, 5, K_ACC);            /* (the jump waiting for the next bar: gold) */
+        cv_round(x, y, 50, 34, 4, now ? K_PAD : filled ? K_PANEL : mix(K_BG, K_PANEL, 6));
+        d[0] = (char)('1' + i), d[1] = 0;
+        cv_text(x + 3, y + 1, &FONT_XS, d, now ? K_BG : K_DIM);
+        if (filled) {                                            /* (yours in white, the walk's in the scale's teal) */
+            const char *t = slot_label(i, nm);
+            text_c(x + 25, y + 11, text_w(&FONT_B, t) <= 46 ? &FONT_B : &FONT_XS, t,
+                   now ? K_BG : slot_is_walk(i) ? K_PAD : K_TEXT);
+        }
+    }
+    text_c(120, PAT_HINT, &FONT_XS, "WHITE KEYS 1-8: A SLOT, ON THE BAR", K_DIM);
+}
+
 /* the level ring (OCT- / OCT+ on a layer's page): over the middle, the layer's level as a big knob in its colour, the
  * number inside, its name under; the arc glides to the level, a step a brief brightening; muted, grey; it fades out
  * OCT_SHOW after the last press */
@@ -6077,6 +6134,21 @@ static void draw_main(void)
         }
         return;
     }
+    if (ui.view == V_HANDS) {                    /* the Hands page: the eight slots, the page's keys jumping to them */
+        h = hash(0x48414E44u, (uint32_t)proj.par[P_HANDS] | (uint32_t)en_playing << 1);
+        h = hash(h, (uint32_t)en_prog_pos + 1u);   /* (the slot sounding: the page redraws as a jump lands) */
+        h = hash(h, (uint32_t)en_jump_next + 1u);  /* (and as one is said, and as it is gone) */
+        for (i = 0; i < EN_NPROG; i++)
+            h = hash(h, (uint32_t)proj.par[P_CR0 + i] | (uint32_t)proj.par[P_CQ0 + i] << 4 | (uint32_t)proj.par[P_CX0 + i] << 8);
+        if (h != ui.sig[1] || big_on(now)) {
+            ui.sig[1] = h;
+            main_begin(K_BG);
+            draw_hands();
+            draw_big(now);
+            cv_blit(0, MAIN_Y);
+        }
+        return;
+    }
     if (ui.view == V_SMODE) {                    /* (1.5.0, the user's) the Set page: the pieces by name */
         h = hash(setlist_sig(0x53455420u), (uint32_t)big_on(now));   /* (once more as the big ring goes: the list
                                                   * whole again) */
@@ -6432,6 +6504,9 @@ static void draw_knobs(void)
         h = hash(h, (uint32_t)proj.par[view_voice(ui.view)]);
     if (ui.view == V_CHORDS || ui.view == V_WALK)
         h = hash(h, (uint32_t)proj.par[P_PMODE]);
+    if (ui.view == V_HANDS)                      /* (the Hands page: the switch's word and the Play's word are the
+                                                  * knobs' own - a cue's ride or a MIDI control turns them too) */
+        h = hash(h, (uint32_t)proj.par[P_HANDS] | (uint32_t)proj.par[P_DMODE] << 1);
     if (noise_page(ui.view))
         h = hash(h, (uint32_t)proj.par[P_NCHAR]);
     h = hash(h, (uint32_t)proj.par[P_CLDEST] | (uint32_t)proj.par[P_NLDEST] << 4);   /* (1.4.0: the LFOs' knobs, and the
@@ -6690,6 +6765,12 @@ static void leds(void)
                 if ((5u + i) % 12u == (uint32_t)r)
                     k |= 1u << i;
         }
+    } else if (ui.view == V_HANDS && !ui.perf && !grid_up()) {   /* the Hands page: its eight white keys, a slot each -
+                                                 * the keys whose slot holds a chord lit, a gap's dark (its key says so,
+                                                 * and does nothing), so which jumps there are is felt before it is read */
+        for (i = 0; i < 8; i++)
+            if (!slot_is_gap(i))
+                k |= 1u << STEP_KEY[i];
     } else if (grid_up()) {                      /* the grid: each group's first key, and the effects held */
         for (i = 0; i < EN_NFX; i++)
             if (!(i & 3) || (ui.fx >> i & 1u))
